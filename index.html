@@ -1,0 +1,1313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LiteLLM config.yaml builder and checker (unofficial)</title>
+<meta name="description" content="Build a working LiteLLM Proxy config.yaml with fallbacks, load balancing, budgets and virtual keys, or paste yours to catch wrong provider prefixes, plaintext keys, broken fallbacks and settings in the wrong section. Runs in your browser.">
+<link rel="canonical" href="https://yashgandhi876.github.io/litellm-concept/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="LiteLLM config.yaml builder and checker">
+<meta property="og:description" content="Generate a valid LiteLLM Proxy config.yaml plus the docker run command, or lint an existing one for the mistakes people hit most. Unofficial, runs entirely in the browser.">
+<meta property="og:url" content="https://yashgandhi876.github.io/litellm-concept/">
+<meta property="og:image" content="https://yashgandhi876.github.io/litellm-concept/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="LiteLLM config.yaml builder and checker">
+<meta name="twitter:description" content="Generate or lint a LiteLLM Proxy config.yaml in your browser. Unofficial tool.">
+<meta name="twitter:image" content="https://yashgandhi876.github.io/litellm-concept/og.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0a0d14;--bg2:#0e131d;--panel:#121927;--panel2:#162032;--line:#212c40;--line2:#2c3a54;
+  --ink:#eaf0f8;--ink2:#b3bfd3;--ink3:#7d8aa2;--accent:#4d8dff;--accent2:#7aaaff;--accentbg:rgba(77,141,255,.12);
+  --err:#ff6b78;--errbg:rgba(255,107,120,.1);--warn:#ffbe55;--warnbg:rgba(255,190,85,.1);--info:#6fc3ff;--infobg:rgba(111,195,255,.09);--ok:#4fd8a0;--okbg:rgba(79,216,160,.1);
+  --r:12px;--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-width:320px}
+a{color:var(--accent2)}
+:focus-visible{outline:2px solid var(--accent2);outline-offset:2px;border-radius:6px}
+.banner{background:#151c2b;border-bottom:1px solid var(--line);color:var(--ink2);font-size:13px;text-align:center;padding:7px 14px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+header.top{padding:34px 0 18px}
+.kicker{font:600 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--accent2);margin-bottom:12px}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.15;margin:0 0 10px;letter-spacing:-.02em;font-weight:700}
+.lede{color:var(--ink2);max-width:760px;margin:0;font-size:16px}
+.tabs{display:inline-flex;gap:4px;background:var(--bg2);border:1px solid var(--line);padding:4px;border-radius:12px;margin:22px 0 18px}
+.tab{appearance:none;border:0;background:transparent;color:var(--ink2);font:600 14px Inter,sans-serif;padding:9px 16px;border-radius:9px;cursor:pointer;display:flex;align-items:center;gap:8px}
+.tab[aria-selected="true"]{background:var(--panel2);color:var(--ink);box-shadow:0 0 0 1px var(--line2) inset}
+.tab .n{font:600 11px var(--mono);background:var(--accentbg);color:var(--accent2);padding:2px 6px;border-radius:6px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:18px}
+.card+.card{margin-top:14px}
+.card h2{font-size:15px;margin:0 0 4px;font-weight:600;display:flex;align-items:center;gap:8px}
+.card h2 .step{font:600 11px var(--mono);color:var(--ink3);border:1px solid var(--line2);border-radius:6px;padding:1px 6px}
+.sub{color:var(--ink3);font-size:13px;margin:0 0 14px}
+label{display:block;font-size:12.5px;color:var(--ink2);font-weight:500;margin-bottom:5px}
+input[type=text],input[type=number],select,textarea{width:100%;background:var(--bg2);border:1px solid var(--line2);color:var(--ink);border-radius:8px;padding:8px 10px;font:14px Inter,sans-serif;transition:border-color .15s}
+input.mono,select.mono{font-family:var(--mono);font-size:13px}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px var(--accentbg)}
+input[aria-invalid="true"]{border-color:var(--err)}
+.fe{color:var(--err);font-size:12px;margin-top:4px;min-height:0}
+.row{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.row3{display:grid;gap:10px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.row4{display:grid;gap:10px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.field{margin-bottom:10px}
+.dep{border:1px solid var(--line);background:var(--bg2);border-radius:10px;padding:14px;margin-bottom:10px;animation:in .25s ease}
+.dep-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:8px}
+.dep-h b{font:600 12px var(--mono);color:var(--ink3)}
+.minfo{font-size:12.5px;color:var(--ink3);margin-top:2px}
+.minfo b{color:var(--ink2);font-weight:600}
+.btn{appearance:none;border:1px solid var(--line2);background:var(--panel2);color:var(--ink);font:600 13px Inter,sans-serif;padding:8px 12px;border-radius:8px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:background .15s,border-color .15s,transform .1s}
+.btn:hover{border-color:var(--accent);background:#1a2740}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{background:#3c7cf0}
+.btn.ghost{background:transparent}
+.btn.sm{padding:5px 9px;font-size:12px}
+.btn.icon{padding:5px 8px;color:var(--ink3)}
+.btn.icon:hover{color:var(--err);border-color:var(--err)}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto;gap:8px;align-items:center;margin-bottom:8px}
+.pair .arrow{color:var(--ink3);font:13px var(--mono)}
+.toggle{display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.toggle:first-of-type{border-top:0}
+.toggle input{width:18px;height:18px;margin:2px 0 0;accent-color:var(--accent);flex:none}
+.toggle .t{font-weight:600;font-size:14px;color:var(--ink)}
+.toggle .d{font-size:12.5px;color:var(--ink3)}
+.toggle label{margin:0;cursor:pointer}
+.indent{padding-left:28px;margin-top:8px}
+.hint{font-size:12.5px;color:var(--ink3);margin-top:6px}
+.out{position:sticky;top:14px}
+.outbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.otabs{display:flex;gap:4px;flex-wrap:wrap}
+.otab{appearance:none;border:1px solid transparent;background:transparent;color:var(--ink3);font:600 12.5px var(--mono);padding:6px 10px;border-radius:7px;cursor:pointer}
+.otab[aria-selected="true"]{color:var(--ink);background:var(--panel2);border-color:var(--line2)}
+pre.code{margin:0;background:#0b1019;border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow:auto;font:13px/1.6 var(--mono);color:#d6e2f5;max-height:560px;white-space:pre;tab-size:2}
+.k{color:#8fb8ff}.s{color:#9fe3c0}.c{color:#6c7a93}.v{color:#ffcf8a}.e{color:#e7a6ff}
+.copy{position:relative}
+.status{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink2);margin-top:10px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:5px;font:600 11.5px var(--mono);padding:3px 8px;border-radius:999px;border:1px solid}
+.chip.error{color:var(--err);border-color:rgba(255,107,120,.4);background:var(--errbg)}
+.chip.warn{color:var(--warn);border-color:rgba(255,190,85,.4);background:var(--warnbg)}
+.chip.info{color:var(--info);border-color:rgba(111,195,255,.35);background:var(--infobg)}
+.chip.ok{color:var(--ok);border-color:rgba(79,216,160,.4);background:var(--okbg)}
+table.env{width:100%;border-collapse:collapse;font-size:13px;margin-top:12px}
+table.env th{text-align:left;color:var(--ink3);font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;padding:6px 8px;border-bottom:1px solid var(--line)}
+table.env td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+table.env td:first-child{font-family:var(--mono);font-size:12.5px;color:var(--v,#ffcf8a);white-space:nowrap}
+table.env td:last-child{color:var(--ink2)}
+.note{font-size:12.5px;color:var(--ink3);margin-top:10px}
+.errbox{background:var(--errbg);border:1px solid rgba(255,107,120,.35);color:#ffc2c8;border-radius:8px;padding:8px 12px;font-size:13px;margin-bottom:10px}
+/* checker */
+.editor{position:relative}
+.editor textarea{font:13px/1.6 var(--mono);min-height:520px;resize:vertical;white-space:pre;overflow:auto;tab-size:2;padding:12px 14px;background:#0b1019}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.summary{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.summary .big{font-weight:700;font-size:16px;margin-right:6px}
+.issues{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.issue{border:1px solid var(--line);border-left:3px solid var(--line2);background:var(--bg2);border-radius:9px;padding:11px 13px;animation:in .2s ease}
+.issue.error{border-left-color:var(--err)}.issue.warn{border-left-color:var(--warn)}.issue.info{border-left-color:var(--info)}
+.issue .h{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.issue .title{font-weight:600;font-size:14px;word-break:break-word}
+.issue .ln{appearance:none;background:none;border:1px solid var(--line2);color:var(--ink3);font:600 11px var(--mono);border-radius:6px;padding:1px 6px;cursor:pointer}
+.issue .ln:hover{color:var(--ink);border-color:var(--accent)}
+.issue .d{color:var(--ink2);font-size:13px;margin-top:4px}
+.issue .fix{margin-top:7px;display:flex;gap:8px;align-items:flex-start}
+.issue .fix code{flex:1;background:#0b1019;border:1px solid var(--line);border-radius:6px;padding:5px 8px;font:12.5px/1.5 var(--mono);color:#cfe0ff;white-space:pre-wrap;word-break:break-word}
+.empty{border:1px dashed var(--line2);border-radius:10px;padding:22px;text-align:center;color:var(--ink3)}
+.empty.ok{border-color:rgba(79,216,160,.4);color:var(--ok)}
+.why{margin:34px 0 0}
+.why h2{font-size:18px;margin:0 0 10px}
+.why ul{margin:0;padding-left:18px;color:var(--ink2);font-size:14px}
+.why li{margin:4px 0}
+footer{border-top:1px solid var(--line);margin-top:40px;padding:22px 0 40px;color:var(--ink3);font-size:12.5px}
+footer h3{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink2);margin:0 0 8px}
+footer ol{margin:0;padding-left:18px}
+footer li{margin:3px 0;word-break:break-word}
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);background:var(--ink);color:#0a0d14;font-weight:600;font-size:13px;padding:8px 14px;border-radius:999px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:10}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+[hidden]{display:none!important}
+@keyframes in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@media (max-width:980px){.grid{grid-template-columns:1fr}.out{position:static}}
+@media (max-width:560px){
+  .wrap{padding:0 14px}.row,.row3,.row4{grid-template-columns:1fr 1fr}
+  .row3>.field:first-child{grid-column:1/-1}
+  .pair{grid-template-columns:1fr auto}.pair .arrow{display:none}
+  .card{padding:14px}.tab{padding:8px 11px;font-size:13px}
+  .editor textarea{min-height:360px}
+}
+@media (max-width:380px){.row,.row4{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="banner" role="note">Unofficial tool by Yash Gandhi. Not affiliated with or endorsed by LiteLLM.</div>
+<div class="wrap">
+<header class="top">
+  <div class="kicker">LiteLLM Proxy &middot; config.yaml</div>
+  <h1>Build a LiteLLM Proxy config, or find out why yours doesn&rsquo;t work.</h1>
+  <p class="lede">Pick providers and models, add fallbacks and budgets, and get a config.yaml, the docker run command and the env vars it needs. Or paste an existing config to catch wrong provider prefixes, plaintext keys, fallbacks that point nowhere and settings in the wrong section, with line numbers and fixes. Everything runs in your browser; nothing is uploaded.</p>
+  <div class="tabs" role="tablist" aria-label="Mode">
+    <button class="tab" role="tab" id="tab-build" aria-controls="panel-build" aria-selected="true">Build a config</button>
+    <button class="tab" role="tab" id="tab-check" aria-controls="panel-check" aria-selected="false" tabindex="-1">Check a config <span class="n" id="checkBadge">12</span></button>
+  </div>
+</header>
+
+<main>
+<section id="panel-build" role="tabpanel" aria-labelledby="tab-build">
+  <div class="grid">
+    <div>
+      <div class="card">
+        <h2><span class="step">1</span> Deployments</h2>
+        <p class="sub">Each deployment is one provider endpoint. Give several deployments the same public model name and LiteLLM load-balances between them. The three below are examples; replace them with yours.</p>
+        <div id="deps"></div>
+        <button class="btn" id="addDep" type="button">+ Add deployment</button>
+      </div>
+
+      <div class="card">
+        <h2><span class="step">2</span> Routing and reliability</h2>
+        <p class="sub">Written to router_settings, where the Router reads them.</p>
+        <div class="field">
+          <label for="routing">Routing strategy</label>
+          <select id="routing" class="mono">
+            <option value="simple-shuffle">simple-shuffle (default, weighted by rpm/tpm)</option>
+            <option value="least-busy">least-busy</option>
+            <option value="latency-based-routing">latency-based-routing</option>
+            <option value="cost-based-routing">cost-based-routing</option>
+            <option value="usage-based-routing-v2">usage-based-routing-v2</option>
+          </select>
+          <div class="hint" id="routingHint"></div>
+        </div>
+        <div class="row4">
+          <div class="field"><label for="numRetries">num_retries</label><input type="number" id="numRetries" min="0" step="1" inputmode="numeric"><div class="fe" id="e-numRetries"></div></div>
+          <div class="field"><label for="timeout">timeout (s)</label><input type="number" id="timeout" min="0" step="1" inputmode="numeric"><div class="fe" id="e-timeout"></div></div>
+          <div class="field"><label for="allowedFails">allowed_fails</label><input type="number" id="allowedFails" min="0" step="1" inputmode="numeric"><div class="fe" id="e-allowedFails"></div></div>
+          <div class="field"><label for="cooldown">cooldown_time (s)</label><input type="number" id="cooldown" min="0" step="1" inputmode="numeric"><div class="fe" id="e-cooldown"></div></div>
+        </div>
+        <label id="fbLabel">Fallbacks (if a group fails after retries, try another group)</label>
+        <div id="fbs" aria-labelledby="fbLabel"></div>
+        <button class="btn sm" id="addFb" type="button">+ Add fallback</button>
+        <label id="alLabel" style="margin-top:14px">Model group aliases (a name clients may send that maps to a group)</label>
+        <div id="als" aria-labelledby="alLabel"></div>
+        <button class="btn sm" id="addAl" type="button">+ Add alias</button>
+      </div>
+
+      <div class="card">
+        <h2><span class="step">3</span> Keys, budgets and caching</h2>
+        <div class="toggle"><input type="checkbox" id="virtualKeys"><label for="virtualKeys"><div class="t">Virtual keys with a Postgres database</div><div class="d">Adds master_key and database_url to general_settings so you can issue per-team keys with budgets.</div></label></div>
+        <div class="indent" id="vkOpts">
+          <div class="row">
+            <div class="field"><label for="keyBudget">Max budget any key may get (USD)</label><input type="number" id="keyBudget" min="0" step="any" placeholder="optional"><div class="fe" id="e-keyBudget"></div></div>
+            <div class="field"><label for="keyBudgetDuration">Budget reset period</label><select id="keyBudgetDuration" class="mono"><option value="">none</option><option value="24h">24h</option><option value="7d">7d</option><option value="30d">30d</option></select></div>
+          </div>
+          <div class="hint">Written as litellm_settings.upperbound_key_generate_params. Requests to /key/generate above the cap are rejected.</div>
+        </div>
+        <div class="toggle"><input type="checkbox" id="globalBudgetOn"><label for="globalBudgetOn"><div class="t">Global spend cap</div><div class="d">litellm_settings.max_budget: one USD cap across all providers for this instance.</div></label></div>
+        <div class="indent" id="gbOpts"><div class="field" style="max-width:220px"><label for="globalBudget">Cap (USD)</label><input type="number" id="globalBudget" min="0" step="any"><div class="fe" id="e-globalBudget"></div></div></div>
+        <div class="toggle"><input type="checkbox" id="redisRouter"><label for="redisRouter"><div class="t">Share rate-limit state in Redis</div><div class="d">Needed when you run more than one proxy instance and rely on rpm/tpm.</div></label></div>
+        <div class="toggle"><input type="checkbox" id="cache"><label for="cache"><div class="t">Response cache in Redis</div><div class="d">litellm_settings.cache with cache_params type redis.</div></label></div>
+        <div class="indent" id="cacheOpts"><div class="field" style="max-width:220px"><label for="cacheTtl">TTL (seconds)</label><input type="number" id="cacheTtl" min="1" step="1"><div class="fe" id="e-cacheTtl"></div></div></div>
+        <div class="toggle"><input type="checkbox" id="dropParams"><label for="dropParams"><div class="t">drop_params</div><div class="d">Silently drop request params a provider doesn&rsquo;t support instead of failing the call.</div></label></div>
+      </div>
+    </div>
+
+    <div class="out">
+      <div class="card">
+        <div class="outbar">
+          <div class="otabs" role="tablist" aria-label="Output">
+            <button class="otab" role="tab" aria-selected="true" data-o="yaml" id="o-yaml">config.yaml</button>
+            <button class="otab" role="tab" aria-selected="false" data-o="run" id="o-run" tabindex="-1">Run</button>
+            <button class="otab" role="tab" aria-selected="false" data-o="env" id="o-env" tabindex="-1">.env</button>
+          </div>
+          <div style="display:flex;gap:6px"><button class="btn sm" id="copyOut" type="button">Copy</button><button class="btn sm" id="toChecker" type="button">Open in checker</button></div>
+        </div>
+        <div id="buildErr" class="errbox" role="alert" hidden></div>
+        <pre class="code" id="outCode" tabindex="0" aria-label="Generated output"></pre>
+        <div class="status" id="selfCheck" aria-live="polite"></div>
+        <div id="envWrap"></div>
+        <p class="note">Save the YAML as litellm_config.yaml next to where you run the command. The docs recommend pinning a tested image tag instead of :latest in production.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="panel-check" role="tabpanel" aria-labelledby="tab-check" hidden>
+  <div class="grid">
+    <div>
+      <div class="tools">
+        <button class="btn" id="loadExample" type="button">Load example with mistakes</button>
+        <button class="btn" id="loadBuilt" type="button">Load builder output</button>
+        <button class="btn ghost" id="clearCfg" type="button">Clear</button>
+      </div>
+      <div class="editor">
+        <label for="cfgIn" class="sr">config.yaml to check</label>
+        <textarea id="cfgIn" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-describedby="cfgHelp"></textarea>
+        <div class="hint" id="cfgHelp">Paste your config.yaml. It is checked as you type, in this tab only. Values that look like secrets never leave the page.</div>
+      </div>
+    </div>
+    <div>
+      <div class="card" aria-live="polite">
+        <div class="summary" id="summary"></div>
+        <ul class="issues" id="issues"></ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="why" aria-labelledby="whyH">
+  <h2 id="whyH">What the checker looks for</h2>
+  <ul>
+    <li>Model strings without a provider prefix or with an unknown one, the cause of &ldquo;LLM Provider NOT provided&rdquo;. Checked against the 199 providers in LiteLLM&rsquo;s LlmProviders enum and the bare model names in its model map.</li>
+    <li>Plaintext API keys and master keys, and env references LiteLLM will not resolve (${VAR}, $VAR, os.environ.VAR). Only os.environ/VAR is resolved.</li>
+    <li>Fallbacks, default_fallbacks and model_group_alias entries that name a model_name no deployment has.</li>
+    <li>Keys in the wrong place: model or api_key next to model_name, routing_strategy or redis_host under litellm_settings, master_key outside general_settings, typos like redis_hots or models_list.</li>
+    <li>Values the proxy cannot use: routing strategies that don&rsquo;t exist, &ldquo;30s&rdquo; for a number of seconds, rpm as text, unknown cache types or retry_policy keys, master keys that don&rsquo;t start with sk-.</li>
+    <li>YAML problems: tabs, bad indentation, duplicate keys (YAML keeps only the last one).</li>
+  </ul>
+</section>
+</main>
+
+<footer>
+  <div class="wrap" style="padding:0">
+    <h3>Sources (read 10 to 11 December 2026)</h3>
+    <ol>
+      <li>Config file and os.environ/ syntax: https://docs.litellm.ai/docs/proxy/configs</li>
+      <li>All settings (litellm_settings, general_settings, router_settings): https://docs.litellm.ai/docs/proxy/config_settings</li>
+      <li>Fallbacks, retries, cooldowns: https://docs.litellm.ai/docs/proxy/reliability</li>
+      <li>Routing strategies: https://docs.litellm.ai/docs/routing and https://docs.litellm.ai/docs/proxy/load_balancing</li>
+      <li>Caching: https://docs.litellm.ai/docs/proxy/caching and https://docs.litellm.ai/docs/proxy/caching_redis</li>
+      <li>Virtual keys and master key: https://docs.litellm.ai/docs/proxy/virtual_keys</li>
+      <li>Docker command, LITELLM_SALT_KEY: https://docs.litellm.ai/docs/proxy/docker_quick_start</li>
+      <li>Provider params: https://docs.litellm.ai/docs/providers/azure , https://docs.litellm.ai/docs/providers/bedrock , https://docs.litellm.ai/docs/providers/vertex</li>
+      <li>Provider list (LlmProviders enum): https://github.com/BerriAI/litellm/blob/main/litellm/types/utils.py</li>
+      <li>Router arguments and routing strategy names: https://github.com/BerriAI/litellm/blob/main/litellm/router.py and litellm/types/litellm_params.py</li>
+      <li>Model names, context windows and prices (snapshot): https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json</li>
+      <li>How the proxy loads the file (yaml.safe_load, os.environ/ resolution, model_fallbacks warning): https://github.com/BerriAI/litellm/blob/main/litellm/proxy/proxy_server.py</li>
+      <li>Install command: https://github.com/BerriAI/litellm (README)</li>
+    </ol>
+    <p style="margin-top:12px">The model list is a snapshot, so new models will show as &ldquo;not in the snapshot&rdquo; until this page is updated. The example deployments and the example broken config are illustrative. This is a static checker: it does not contact providers, so it cannot tell whether a key or model is actually live.</p>
+  </div>
+</footer>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const LLM_PROVIDERS=["refuseless","openai","chatgpt","openai_like","jina_ai","xai","zai","bigmodel","custom_openai","text-completion-openai","cohere","cohere_chat","clarifai","anthropic","anthropic_text","bytez","replicate","reducto","aws_textract","runwayml","aws_polly","transcribe","huggingface","together_ai","openrouter","datarobot","vertex_ai","vertex_ai_beta","gemini","abliteration","ai21","baseten","black_forest_labs","azure","azure_text","azure_ai","sagemaker","sagemaker_chat","sagemaker_nova","bedrock","vllm","nlp_cloud","petals","oobabooga","ollama","ollama_chat","deepinfra","clf_ai_gateway","perplexity","perplexity_orchestrator","typesafe","parallel_ai","nace","strands_decider","laya","bespoke","empiriolabs","eu_jev","mistral","milvus","groq","a2a","gigachat","nvidia_nim","nvidia_riva","gnani","soniox","zoom_ai","cerebras","nadir","ai21_chat","volcengine","codestral","text-completion-codestral","dashscope","qwencloud","qwen_ai_platform","modelscope","moonshot","publicai","v0","vispark","morph","opencode_go","lambda_ai","inception","text-completion-inception","deepseek","sambanova","maritalk","voyage","cloudflare","xinference","fireworks_ai","friendliai","featherless_ai","watsonx","scaledown","watsonx_text","triton","predibase","databricks","databricks_agent","empower","github","ragflow","compactifai","docker_model_runner","custom","litellm_proxy","hosted_vllm","tencent","llamafile","lm_studio","galadriel","nebius","infinity","deepgram","elevenlabs","gradium","novita","aiohttp_openai","langfuse","humanloop","topaz","sap","assemblyai","azure_speech","charity_engine","github_copilot","snowflake","gradient_ai","meta_llama","nscale","pg_vector","s3_vectors","valkey","mongodb","opensearch","helicone","hyperbolic","recraft","fal_ai","stability","heroku","aiml","cometapi","oci","auto_router","vercel_ai_gateway","edenai","dotprompt","manus","wandb","ovhcloud","scaleway","lemonade","amazon_nova","a2a_agent","langgraph","langflow","microsoft_365_copilot","minimax","synthetic","apertis","nano-gpt","poe","chutes","neosantara","aiand","parasail","xiaomi_mimo","tensormesh","libertai","resetdata","pinstripes","cognition","coralbricks","cortecs","scx-ai","prism","openinfer","inferenceapis","hostinger_router","zerogpu","darkbloom","meta","sail","reka","streamlake","wally","huawei_maas","lyceum","sarvam","litellm_agent","cursor","bedrock_mantle","gdc","kyma"];
+const BARE_MODELS={"bedrock":["ai21.j2-mid-v1","ai21.j2-ultra-v1","ai21.jamba-1-5-large-v1:0","ai21.jamba-1-5-mini-v1:0","ai21.jamba-instruct-v1:0","amazon.nova-2-multimodal-embeddings-v1:0","amazon.nova-2-sonic-v1:0","amazon.rerank-v1:0","amazon.titan-embed-image-v1","amazon.titan-embed-text-v1","amazon.titan-embed-g1-text-02","amazon.titan-embed-text-v2:0","amazon.titan-image-generator-v1","amazon.titan-image-generator-v2","amazon.titan-image-generator-v2:0","twelvelabs.marengo-embed-2-7-v1:0","us.twelvelabs.marengo-embed-2-7-v1:0","eu.twelvelabs.marengo-embed-2-7-v1:0","twelvelabs.marengo-embed-3-0-v1:0","us.twelvelabs.marengo-embed-3-0-v1:0","eu.twelvelabs.marengo-embed-3-0-v1:0","twelvelabs.pegasus-1-2-v1:0","us.twelvelabs.pegasus-1-2-v1:0","eu.twelvelabs.pegasus-1-2-v1:0","global.twelvelabs.pegasus-1-2-v1:0","amazon.titan-text-express-v1","amazon.titan-text-lite-v1","amazon.titan-text-premier-v1:0","anthropic.claude-3-5-haiku-20241022-v1:0","anthropic.claude-3-5-sonnet-20240620-v1:0","anthropic.claude-3-5-sonnet-20241022-v2:0","anthropic.claude-3-7-sonnet-20240620-v1:0","anthropic.claude-3-opus-20240229-v1:0","anthropic.claude-instant-v1","anthropic.claude-mythos-preview","anthropic.claude-v1","anthropic.claude-v2:1","claude-sonnet-4-5-20250929-v1:0","cohere.command-light-text-v14","cohere.command-text-v14","cohere.embed-english-v3","cohere.embed-multilingual-v3","cohere.embed-v4:0","eu.cohere.embed-v4:0","us.cohere.embed-v4:0","global.cohere.embed-v4:0","cohere.rerank-v3-5:0","eu.anthropic.claude-3-5-haiku-20241022-v1:0","eu.anthropic.claude-3-5-sonnet-20240620-v1:0","eu.anthropic.claude-3-5-sonnet-20241022-v2:0","eu.anthropic.claude-3-7-sonnet-20250219-v1:0","eu.anthropic.claude-3-opus-20240229-v1:0","eu.meta.llama3-2-1b-instruct-v1:0","eu.meta.llama3-2-3b-instruct-v1:0","meta.llama2-13b-chat-v1","meta.llama2-70b-chat-v1","meta.llama3-1-405b-instruct-v1:0","meta.llama3-1-70b-instruct-v1:0","meta.llama3-1-8b-instruct-v1:0","meta.llama3-2-11b-instruct-v1:0","meta.llama3-2-1b-instruct-v1:0","meta.llama3-2-3b-instruct-v1:0","meta.llama3-2-90b-instruct-v1:0","meta.llama3-70b-instruct-v1:0","meta.llama3-8b-instruct-v1:0","mistral.mistral-7b-instruct-v0:2","mistral.mistral-large-2402-v1:0","mistral.mistral-large-2407-v1:0","mistral.mistral-small-2402-v1:0","mistral.mixtral-8x7b-instruct-v0:1","stability.sd3-5-large-v1:0","stability.sd3-large-v1:0","stability.stable-image-core-v1:0","stability.stable-conservative-upscale-v1:0","us.stability.stable-conservative-upscale-v1:0","stability.stable-creative-upscale-v1:0","us.stability.stable-creative-upscale-v1:0","stability.stable-fast-upscale-v1:0","us.stability.stable-fast-upscale-v1:0","stability.stable-outpaint-v1:0","us.stability.stable-outpaint-v1:0","stability.stable-image-control-sketch-v1:0","us.stability.stable-image-control-sketch-v1:0","stability.stable-image-control-structure-v1:0","us.stability.stable-image-control-structure-v1:0","stability.stable-image-erase-object-v1:0","us.stability.stable-image-erase-object-v1:0","stability.stable-image-inpaint-v1:0","us.stability.stable-image-inpaint-v1:0","stability.stable-image-remove-background-v1:0","us.stability.stable-image-remove-background-v1:0","stability.stable-image-search-recolor-v1:0","us.stability.stable-image-search-recolor-v1:0","stability.stable-image-search-replace-v1:0","us.stability.stable-image-search-replace-v1:0","stability.stable-image-style-guide-v1:0","us.stability.stable-image-style-guide-v1:0","stability.stable-style-transfer-v1:0","us.stability.stable-style-transfer-v1:0","stability.stable-image-core-v1:1","stability.stable-image-ultra-v1:0","stability.stable-image-ultra-v1:1","us.anthropic.claude-3-5-haiku-20241022-v1:0","us.anthropic.claude-3-5-sonnet-20240620-v1:0","us.anthropic.claude-3-5-sonnet-20241022-v2:0","us.anthropic.claude-3-opus-20240229-v1:0","us.meta.llama3-1-405b-instruct-v1:0","us.meta.llama3-1-70b-instruct-v1:0","us.meta.llama3-1-8b-instruct-v1:0","us.meta.llama3-2-11b-instruct-v1:0","us.meta.llama3-2-1b-instruct-v1:0","us.meta.llama3-2-3b-instruct-v1:0","us.meta.llama3-2-90b-instruct-v1:0","amazon.nova-2-5-sonic","us.twelvelabs.pegasus-1-5-v1:0","global.twelvelabs.pegasus-1-5-v1:0","twelvelabs.pegasus-1-5-v1:0","in.openai.gpt-5.6-luna","in.openai.gpt-5.6-terra"],"bedrock_converse":["us.writer.palmyra-x4-v1:0","us.writer.palmyra-x5-v1:0","writer.palmyra-x4-v1:0","writer.palmyra-x5-v1:0","writer.palmyra-vision-7b","amazon.nova-lite-v1:0","amazon.nova-2-lite-v1:0","amazon.nova-2-pro-preview-20251202-v1:0","apac.amazon.nova-2-lite-v1:0","apac.amazon.nova-2-pro-preview-20251202-v1:0","eu.amazon.nova-2-lite-v1:0","eu.amazon.nova-2-pro-preview-20251202-v1:0","us.amazon.nova-2-lite-v1:0","us.amazon.nova-2-pro-preview-20251202-v1:0","amazon.nova-micro-v1:0","amazon.nova-premier-v1:0","amazon.nova-pro-v1:0","anthropic.claude-haiku-4-5-20251001-v1:0","anthropic.claude-haiku-4-5@20251001","anthropic.claude-3-7-sonnet-20250219-v1:0","anthropic.claude-opus-4-1-20250805-v1:0","anthropic.claude-opus-4-20250514-v1:0","anthropic.claude-opus-4-5-20251101-v1:0","anthropic.claude-opus-4-6-v1","global.anthropic.claude-opus-4-6-v1","us.anthropic.claude-opus-4-6-v1","eu.anthropic.claude-opus-4-6-v1","au.anthropic.claude-opus-4-6-v1","anthropic.claude-opus-4-7","global.anthropic.claude-opus-4-7","us.anthropic.claude-opus-4-7","eu.anthropic.claude-opus-4-7","au.anthropic.claude-opus-4-7","anthropic.claude-fable-5","anthropic.claude-fable-5-1","global.anthropic.claude-fable-5","global.anthropic.claude-fable-5-1","us.anthropic.claude-fable-5","us.anthropic.claude-fable-5-1","eu.anthropic.claude-fable-5","eu.anthropic.claude-fable-5-1","anthropic.claude-opus-5","anthropic.claude-opus-5-5","global.anthropic.claude-opus-5","global.anthropic.claude-opus-5-5","us.anthropic.claude-opus-5","us.anthropic.claude-opus-5-5","eu.anthropic.claude-opus-5","eu.anthropic.claude-opus-5-5","au.anthropic.claude-opus-5","au.anthropic.claude-opus-5-5","jp.anthropic.claude-opus-5","jp.anthropic.claude-opus-5-5","anthropic.claude-opus-4-8","global.anthropic.claude-opus-4-8","us.anthropic.claude-opus-4-8","eu.anthropic.claude-opus-4-8","au.anthropic.claude-opus-4-8","jp.anthropic.claude-opus-4-8","jp.anthropic.claude-opus-4-7","anthropic.claude-sonnet-5","global.anthropic.claude-sonnet-5","us.anthropic.claude-sonnet-5","eu.anthropic.claude-sonnet-5","au.anthropic.claude-sonnet-5","jp.anthropic.claude-sonnet-5","anthropic.claude-sonnet-4-6","global.anthropic.claude-sonnet-4-6","us.anthropic.claude-sonnet-4-6","eu.anthropic.claude-sonnet-4-6","au.anthropic.claude-sonnet-4-6","jp.anthropic.claude-sonnet-4-6","anthropic.claude-sonnet-4-20250514-v1:0","anthropic.claude-sonnet-4-5-20250929-v1:0","apac.amazon.nova-lite-v1:0","apac.amazon.nova-micro-v1:0","apac.amazon.nova-pro-v1:0","apac.anthropic.claude-haiku-4-5-20251001-v1:0","apac.anthropic.claude-sonnet-4-20250514-v1:0","au.anthropic.claude-sonnet-4-5-20250929-v1:0","deepseek.v3-v1:0","deepseek.v3.2","eu.amazon.nova-lite-v1:0","eu.amazon.nova-micro-v1:0","eu.amazon.nova-pro-v1:0","eu.anthropic.claude-haiku-4-5-20251001-v1:0","eu.anthropic.claude-opus-4-1-20250805-v1:0","eu.anthropic.claude-opus-4-20250514-v1:0","eu.anthropic.claude-sonnet-4-20250514-v1:0","eu.anthropic.claude-sonnet-4-5-20250929-v1:0","eu.mistral.pixtral-large-2502-v1:0","google.gemma-3-12b-it","google.gemma-3-27b-it","google.gemma-3-4b-it","global.anthropic.claude-sonnet-4-5-20250929-v1:0","global.anthropic.claude-sonnet-4-20250514-v1:0","global.anthropic.claude-haiku-4-5-20251001-v1:0","global.amazon.nova-2-lite-v1:0","jp.anthropic.claude-sonnet-4-5-20250929-v1:0","jp.anthropic.claude-haiku-4-5-20251001-v1:0","meta.llama3-3-70b-instruct-v1:0","meta.llama4-maverick-17b-instruct-v1:0","meta.llama4-scout-17b-instruct-v1:0","minimax.minimax-m2","minimax.minimax-m2.1","minimax.minimax-m2.5","mistral.devstral-2-123b","mistral.magistral-small-2509","mistral.ministral-3-14b-instruct","mistral.ministral-3-3b-instruct","mistral.ministral-3-8b-instruct","mistral.mistral-large-3-675b-instruct","mistral.voxtral-mini-3b-2507","mistral.voxtral-small-24b-2507","moonshot.kimi-k2-thinking","moonshotai.kimi-k2.5","nvidia.nemotron-nano-12b-v2","nvidia.nemotron-nano-9b-v2","nvidia.nemotron-nano-3-30b","nvidia.nemotron-super-3-120b","openai.gpt-oss-120b-1:0","openai.gpt-oss-20b-1:0","openai.gpt-oss-safeguard-120b","openai.gpt-oss-safeguard-20b","qwen.qwen3-coder-480b-a35b-v1:0","qwen.qwen3-235b-a22b-2507-v1:0","qwen.qwen3-coder-30b-a3b-v1:0","qwen.qwen3-32b-v1:0","qwen.qwen3-next-80b-a3b","qwen.qwen3-vl-235b-a22b","qwen.qwen3-coder-next","us.amazon.nova-lite-v1:0","us.amazon.nova-micro-v1:0","us.amazon.nova-pro-v1:0","us.anthropic.claude-haiku-4-5-20251001-v1:0","us.anthropic.claude-3-7-sonnet-20250219-v1:0","us.anthropic.claude-opus-4-1-20250805-v1:0","us.anthropic.claude-sonnet-4-5-20250929-v1:0","us-gov.anthropic.claude-sonnet-4-5-20250929-v1:0","us-gov.anthropic.claude-sonnet-5","us-gov.anthropic.claude-opus-4-8","us-gov.anthropic.claude-opus-5","us-gov.anthropic.claude-opus-5-5","us-gov.anthropic.claude-fable-5-1","us-gov.nvidia.nemotron-nano-3-30b","us-gov.nvidia.nemotron-nano-12b-v2","us-gov.nvidia.nemotron-nano-9b-v2","us-gov.nvidia.nemotron-super-3-120b","us-gov.openai.gpt-oss-20b-1:0","us-gov.openai.gpt-oss-120b-1:0","us-gov.xai.grok-4.6","au.anthropic.claude-haiku-4-5-20251001-v1:0","us.anthropic.claude-opus-4-20250514-v1:0","us.anthropic.claude-opus-4-5-20251101-v1:0","global.anthropic.claude-opus-4-5-20251101-v1:0","eu.anthropic.claude-opus-4-5-20251101-v1:0","us.anthropic.claude-sonnet-4-20250514-v1:0","us.deepseek.r1-v1:0","us.deepseek.v3.2","eu.deepseek.v3.2","us.meta.llama3-3-70b-instruct-v1:0","us.meta.llama4-maverick-17b-instruct-v1:0","us.meta.llama4-scout-17b-instruct-v1:0","us.mistral.pixtral-large-2502-v1:0","zai.glm-4.7","zai.glm-5","zai.glm-4.7-flash","us.openai.gpt-5.6-sol","global.openai.gpt-5.6-sol","us.openai.gpt-daybreak-blue-5.6-sol","global.openai.gpt-daybreak-blue-5.6-sol","us.openai.gpt-daybreak-blue-6-sol","global.openai.gpt-daybreak-blue-6-sol","us.openai.gpt-daybreak-blue-6-luna","global.openai.gpt-daybreak-blue-6-luna","us.openai.gpt-5.6-cyber","global.openai.gpt-5.6-cyber","us.openai.gpt-5.6-terra","us-gov.openai.gpt-5.6-terra","global.openai.gpt-5.6-terra","us.openai.gpt-5.6-luna","us-gov.openai.gpt-5.6-luna","us.openai.gpt-5.4","us-gov.openai.gpt-5.4","global.openai.gpt-5.4","us.openai.gpt-5.5","global.openai.gpt-5.5","global.openai.gpt-5.6-luna","us.openai.gpt-6-astra","us.openai.gpt-6-sol","us.openai.gpt-6-luna","global.openai.gpt-6-astra","openai.gpt-6-sol","global.openai.gpt-6-sol","openai.gpt-6-luna","global.openai.gpt-6-luna","us.xai.grok-4.6","global.xai.grok-4.6","moonshotai.kimi-k3","global.moonshotai.kimi-k3","us.moonshotai.kimi-k3","anthropic.claude-mythos-5-1","global.anthropic.claude-mythos-5-1","us.anthropic.claude-mythos-5-1","us.anthropic.claude-mythos-5","apac.anthropic.claude-fable-5","au.anthropic.claude-fable-5","apac.anthropic.claude-opus-4-7","apac.anthropic.claude-opus-4-8","apac.anthropic.claude-opus-5","apac.anthropic.claude-opus-5-5","apac.anthropic.claude-sonnet-4-6","apac.anthropic.claude-sonnet-5","us.anthropic.claude-mythos-preview","apac.anthropic.claude-mythos-preview","au.anthropic.claude-mythos-preview","deepseek.r1-v1:0","mistral.pixtral-large-2502-v1:0","anthropic.claude-sonnet-5-5","apac.anthropic.claude-sonnet-5-5","au.anthropic.claude-sonnet-5-5","eu.anthropic.claude-sonnet-5-5","global.anthropic.claude-sonnet-5-5","jp.anthropic.claude-sonnet-5-5","us-gov.anthropic.claude-sonnet-5-5","us.anthropic.claude-sonnet-5-5","global.xai.grok-4.7","us.xai.grok-4.7","us-gov.xai.grok-4.7","global.openai.gpt-6.1-sol","us.openai.gpt-6.1-sol","global.zai.glm-5.3","us.zai.glm-5.3","in.moonshotai.kimi-k3","anthropic.claude-haiku-5-5","apac.anthropic.claude-haiku-5-5","au.anthropic.claude-haiku-5-5","eu.anthropic.claude-haiku-5-5","global.anthropic.claude-haiku-5-5","jp.anthropic.claude-haiku-5-5","us-gov.anthropic.claude-haiku-5-5","us.anthropic.claude-haiku-5-5","jp.amazon.nova-2-lite-v1:0","global.openai.gpt-6.1-terra","us.openai.gpt-6.1-terra","moonshotai.kimi-k3.1","us.moonshotai.kimi-k3.1","global.moonshotai.kimi-k3.1","in.moonshotai.kimi-k3.1","anthropic.claude-fable-5-2","anthropic.claude-mythos-5-2","eu.anthropic.claude-fable-5-2","eu.anthropic.claude-mythos-5-2","global.anthropic.claude-fable-5-2","global.anthropic.claude-mythos-5-2","us-gov.anthropic.claude-fable-5-2","us-gov.anthropic.claude-mythos-5-2","us.anthropic.claude-fable-5-2","us.anthropic.claude-mythos-5-2","global.openai.gpt-6.2-astra","global.openai.gpt-6.2-sol","us.openai.gpt-6.2-astra","us.openai.gpt-6.2-sol","openai.gpt-6.2-astra","openai.gpt-6.2-sol","ca.amazon.nova-lite-v1:0","ca.anthropic.claude-haiku-5-5","ca.anthropic.claude-sonnet-5-5","in.anthropic.claude-opus-5","in.anthropic.claude-sonnet-5","us-gov.openai.gpt-5.6-cyber","global.amazon.ergo-1.0","us.amazon.ergo-1.0","us.openai.gpt-6-cyber","global.openai.gpt-6-cyber","global.zai.glm-5.4","us.zai.glm-5.4"],"text-completion-openai":["babbage-002","davinci-002","ft:babbage-002","ft:davinci-002","gpt-3.5-turbo-instruct","gpt-3.5-turbo-instruct-0914"],"nlp_cloud":["chatdolphin","dolphin"],"openai":["gpt-4o-transcribe-diarize","computer-use-preview","computer-use-preview-2025-03-11","ft:gpt-3.5-turbo","ft:gpt-3.5-turbo-0125","ft:gpt-3.5-turbo-0613","ft:gpt-3.5-turbo-1106","ft:gpt-4-0613","ft:gpt-4o-2024-08-06","ft:gpt-4o-2024-11-20","ft:gpt-4o-mini-2024-07-18","ft:gpt-4.1-2025-04-14","ft:gpt-4.1-mini-2025-04-14","ft:gpt-4.1-nano-2025-04-14","ft:o4-mini-2025-04-16","gpt-3.5-turbo","gpt-3.5-turbo-0125","gpt-3.5-turbo-1106","gpt-3.5-turbo-16k","gpt-4","gpt-4-0613","gpt-4-1106-preview","gpt-4-turbo","gpt-4-turbo-2024-04-09","gpt-4.1","gpt-4.1-2025-04-14","gpt-4.1-mini","gpt-4.1-mini-2025-04-14","gpt-4.1-nano","gpt-4.1-nano-2025-04-14","gpt-4o","gpt-4o-2024-05-13","gpt-4o-2024-08-06","gpt-4o-2024-11-20","gpt-4o-audio-preview-2024-12-17","gpt-4o-audio-preview-2025-06-03","gpt-audio","gpt-audio-1.5","gpt-audio-2025-08-28","gpt-audio-mini","gpt-audio-mini-2025-10-06","gpt-audio-mini-2025-12-15","gpt-4o-mini","gpt-4o-mini-2024-07-18","gpt-4o-mini-audio-preview-2024-12-17","gpt-4o-mini-realtime-preview-2024-12-17","gpt-4o-mini-search-preview","gpt-4o-mini-search-preview-2025-03-11","gpt-4o-mini-transcribe","gpt-4o-mini-tts","gpt-4o-mini-tts-2025-03-20","gpt-4o-search-preview","gpt-4o-search-preview-2025-03-11","gpt-4o-transcribe","gpt-image-1.5","gpt-image-1.5-2025-12-16","gpt-image-2","gpt-image-2-2026-04-21","gpt-image-2.5-flare","gpt-image-2.5-flare-2026-09-08","gpt-image-2.5-sunburst","gpt-image-2.5-sunburst-2026-09-08","gpt-5","gpt-5-codex","gpt-5.1","gpt-5.1-codex-mini","gpt-5.1-codex-max","gpt-5.1-codex","gpt-5.1-chat-latest","gpt-5.1-2025-11-13","gpt-5.2","gpt-5.2-codex","gpt-5.2-chat-latest","gpt-5.2-2025-12-11","gpt-5.2-pro","gpt-5.2-pro-2025-12-11","gpt-6-astra","gpt-6-sol","gpt-6-luna","gpt-5.6","gpt-5.6-sol","gpt-5.6-terra","gpt-5.6-luna","gpt-5.6-cyber","daybreak-red-latest","gpt-daybreak-red-latest","daybreak-blue-latest","gpt-daybreak-blue-latest","chat-latest","gpt-5.5","gpt-5.5-2026-04-23","gpt-5.5-pro","gpt-5.5-pro-2026-04-23","gpt-5.4","gpt-5.4-2026-03-05","gpt-5.4-pro","gpt-5.4-pro-2026-03-05","gpt-5.4-mini","gpt-5.4-mini-2026-03-17","gpt-5.4-nano","gpt-5.4-nano-2026-03-17","gpt-5-pro","gpt-5-pro-2025-10-06","gpt-5-2025-08-07","gpt-5-chat","gpt-5-chat-latest","gpt-5.3-codex","gpt-5.3-chat-latest","gpt-5-mini","gpt-5-mini-2025-08-07","gpt-5-nano","gpt-5-nano-2025-08-07","gpt-image-1","gpt-image-1-mini","gpt-realtime","gpt-realtime-1.5","gpt-realtime-2","gpt-realtime-2.1","gpt-realtime-2.1-mini","gpt-realtime-mini","gpt-realtime-2025-08-28","o1","o1-2024-12-17","o1-pro","o1-pro-2025-03-19","o3","o3-deep-research","o3-deep-research-2025-06-26","o3-2025-04-16","o3-mini","o3-mini-2025-01-31","o3-pro","o3-pro-2025-06-10","o4-mini","o4-mini-deep-research","o4-mini-deep-research-2025-06-26","o4-mini-2025-04-16","omni-moderation-2024-09-26","omni-moderation-latest","text-embedding-3-large","text-embedding-3-small","text-embedding-ada-002","text-embedding-ada-002-v2","tts-1","tts-1-hd","whisper-1","tts-1-1106","tts-1-hd-1106","gpt-4o-mini-tts-2025-12-15","gpt-4o-mini-transcribe-2025-03-20","gpt-4o-mini-transcribe-2025-12-15","gpt-5-search-api","gpt-5-search-api-2025-10-14","gpt-realtime-mini-2025-12-15","gpt-realtime-whisper","sora-2","sora-2-pro","sora-2-pro-high-res","chatgpt-image-latest","gpt-transcribe","gpt-live-transcribe","gpt-live-1","gpt-realtime-translate","gpt-5.5-cyber","gpt-5.5-cyber-preview","gpt-rosalind-research","gpt-6.1-sol","gpt-rosalind-discovery","gpt-6.1-terra","gpt-6-rosalind","gpt-6-cyber","gpt-6-astra-law","gpt-image-2.6-sunburst","gpt-image-2.6-flare","omni-moderation-csam-latest","gpt-6.2-astra","gpt-6.2-sol","gpt-6.2-astra-law","gpt-live-1.1","gpt-6.2-astra-healthcare","gpt-6.2-sol-healthcare","gpt-6-astra-healthcare","gpt-6.1-sol-healthcare"],"anthropic":["claude-haiku-4-5-20251001","claude-haiku-4-5","claude-sonnet-4-5","claude-sonnet-4-5-20250929","claude-sonnet-5","claude-sonnet-5-5","claude-sonnet-4-6","claude-opus-4-5-20251101","claude-opus-4-5","claude-opus-4-6","claude-opus-4-6-20260205","claude-opus-4-7","claude-opus-4-7-20260416","claude-fable-5","claude-fable-5-1","claude-opus-5-5","claude-opus-5","claude-opus-4-8","claude-mythos-5","claude-mythos-5-1","claude-mythos-5-2","claude-mythos-preview","claude-haiku-5-5","claude-fable-5-2"],"?":["claude-sonnet-latest","claude-fable-latest","claude-opus-latest","gpt-astra-latest","gpt-luna-latest","gpt-mini-latest","fallback_generalizations","gpt-sol-latest","claude-haiku-latest","gpt-terra-latest"],"cohere_chat":["command-a-03-2025","c4ai-aya-expanse-32b","command-a-plus-05-2026","command-r-08-2024","command-r-plus-08-2024","command-r7b-12-2024","c4ai-aya-vision-32b","command-a-reasoning-08-2025","command-a-translate-08-2025","command-a-vision-07-2025","command-r7b-arabic-02-2025","north-mini-code-1.0","north-small-translate-1.0","tiny-aya-earth","tiny-aya-fire","tiny-aya-global","tiny-aya-water"],"cohere":["command-nightly","embed-english-light-v3.0","embed-english-v3.0","embed-multilingual-v3.0","embed-multilingual-light-v3.0","rerank-english-v3.0","rerank-multilingual-v3.0","rerank-v3.5","rerank-v4.0-fast","rerank-v4.0-pro","rerank-v5.0-fast","rerank-v5.0-pro"],"deepseek":["deepseek-chat","deepseek-reasoner","deepseek-flash","deepseek-v4-flash","deepseek-v4-flash-vision-exp","deepseek-v4-pro"],"volcengine":["deepseek-v3-2-251201","glm-4-7-251222","kimi-k2-thinking-251104","doubao-embedding","doubao-embedding-large","doubao-embedding-large-text-240915","doubao-embedding-large-text-250515","doubao-embedding-text-240715"],"fireworks_ai":["fireworks-ai-4.1b-to-16b","fireworks-ai-56b-to-176b","fireworks-ai-above-16b","fireworks-ai-default","fireworks-ai-moe-up-to-56b","fireworks-ai-up-to-4b"],"fireworks_ai-embedding-models":["fireworks-ai-embedding-150m-to-350m","fireworks-ai-embedding-up-to-150m"],"vertex_ai-language-models":["gemini-2.5-flash","gemini-2.5-flash-image","gemini-3-pro-image","gemini-3-pro-image-preview","gemini-3.1-flash-image","gemini-3.1-flash-image-preview","gemini-3.1-flash-lite-image","gemini-3.1-flash-lite-preview","gemini-3.1-flash-lite","gemini-3.5-flash-lite","deep-research-pro-preview-12-2025","gemini-2.5-flash-lite","gemini-2.5-flash-lite-preview-09-2025","gemini-2.5-flash-preview-09-2025","gemini-live-2.5-flash-native-audio","gemini-live-2.5-flash-preview-native-audio-09-2025","gemini-2.5-pro","gemini-3.1-pro-preview","gemini-3.1-pro-preview-customtools","gemini-2.5-pro-preview-tts","gemini-robotics-er-1.5-preview","gemini-2.5-computer-use-preview-10-2025","gemini-flash-experimental","gemini-3-flash-preview","gemini-omni-flash-preview","gemini-3.5-flash","gemini-3.6-flash","gemini-3.7-flash","gemini-3.8-flash","gemini-3.8-flash-cyber","medlm-large","medlm-medium","gemini-nano-banana-2.1","gemini-robotics-er-2-preview","gemini-nano-banana-3"],"vertex_ai-embedding-models":["gemini-embedding-001","gemini-embedding-2-preview","gemini-embedding-2","multimodalembedding","multimodalembedding@001","text-embedding-004","text-embedding-005","text-embedding-large-exp-03-07","text-embedding-preview-0409","text-multilingual-embedding-002"],"ai21":["j2-light","j2-mid","j2-ultra","jamba-1.5","jamba-1.5-large","jamba-1.5-large@001","jamba-1.5-mini","jamba-1.5-mini@001","jamba-large-1.6","jamba-large-1.7","jamba-mini-1.6","jamba-mini-1.7"],"jina_ai":["jina-reranker-v3","jina-reranker-v3.5","jina-reranker-m0","jina-reranker-v2-base-multilingual","jina-embeddings-v3","jina-clip-v2","jina-embeddings-v5-text-small","jina-embeddings-v5-text-nano","jina-embeddings-v5-omni-small","jina-embeddings-v5-omni-nano"],"vertex_ai-text-models":["text-unicorn","text-unicorn@001"],"together_ai":["together-ai-21.1b-41b","together-ai-4.1b-8b","together-ai-41.1b-80b","together-ai-8.1b-21b","together-ai-81.1b-110b","together-ai-embedding-151m-to-350m","together-ai-embedding-up-to-150m","together-ai-up-to-4b"],"gemini":["gemini-2.5-flash-native-audio-latest","gemini-2.5-flash-native-audio-preview-09-2025","gemini-2.5-flash-native-audio-preview-12-2025","gemini-3.1-flash-live-preview","gemini-3.8-live","gemini-3.8-live-extended-thinking","gemini-2.5-flash-preview-tts","gemini-flash-latest","gemini-flash-lite-latest","gemini-pro-latest","gemini-exp-1206"]};
+const MODEL_CATALOG={"openai":[["openai/gpt-5.4",1050000,2.5,15.0],["openai/gpt-5.4-mini",272000,0.75,4.5],["openai/gpt-5.4-nano",272000,0.2,1.25],["openai/gpt-5-chat",128000,1.25,10.0],["openai/gpt-5-mini",272000,0.25,2.0],["openai/gpt-5-nano",272000,0.05,0.4],["openai/o1",200000,15.0,60.0],["openai/o3",200000,2.0,8.0],["openai/o3-mini",200000,1.1,4.4],["openai/o4-mini",200000,1.1,4.4],["openai/gpt-6.1-sol",922000,2.0,10.0],["openai/gpt-6.1-terra",922000,1.0,5.0],["openai/gpt-6.2-astra",922000,8.0,40.0],["openai/gpt-6.2-sol",922000,2.0,10.0]],"anthropic":[["anthropic/claude-sonnet-5",1000000,2.0,10.0],["anthropic/claude-sonnet-5-5",1000000,2.0,10.0],["anthropic/claude-sonnet-4-6",1000000,3.0,15.0],["anthropic/claude-opus-4-5",200000,5.0,25.0],["anthropic/claude-opus-4-6",1000000,5.0,25.0],["anthropic/claude-opus-4-7",1000000,5.0,25.0],["anthropic/claude-fable-5",1000000,10.0,50.0],["anthropic/claude-fable-5-1",1000000,10.0,50.0],["anthropic/claude-opus-5-5",1000000,4.0,20.0],["anthropic/claude-opus-5",1000000,5.0,25.0],["anthropic/claude-opus-4-8",1000000,5.0,25.0],["anthropic/claude-mythos-5",1000000,10.0,50.0],["anthropic/claude-mythos-5-1",1000000,10.0,50.0],["anthropic/claude-mythos-5-2",1000000,8.0,40.0],["anthropic/claude-haiku-5-5",1000000,0.1,0.5],["anthropic/claude-fable-5-2",1000000,8.0,40.0]],"gemini":[["gemini/gemini-3.6-flash",1048576,0.75,3.75],["gemini/gemini-3.7-flash",1048576,0.75,3.75],["gemini/gemini-3.8-flash",1048576,0.75,3.75],["gemini/gemini-gemma-2-27b-it",8192,0.35,1.05],["gemini/gemini-gemma-2-9b-it",8192,0.35,1.05],["gemini/gemma-3-27b-it",131072,0.0,0.0],["gemini/gemma-4-26b-a4b-it",262144,0.0,0.0],["gemini/gemma-4-31b-it",262144,0.0,0.0],["gemini/gemini-omni-1.1-flash",131072,1.5,9.0],["gemini/gemini-4-argon",1048576,4.0,20.0],["gemini/gemini-omni-1.2-flash",131072,1.5,9.0],["gemini/gemini-4-carbon",1048576,4.0,20.0],["gemini/gemini-4-hydrogen",1048576,1.5,7.5],["gemini/gemini-4-neon",1048576,3.0,15.0]],"xai":[["xai/grok-4.20-0309-reasoning",1000000,1.25,2.5],["xai/grok-4.3",1000000,1.25,2.5],["xai/grok-4.5",500000,2.0,6.0],["xai/grok-4.6",500000,2.0,6.0],["xai/grok-4.7",500000,2.0,6.0],["xai/grok-4.20-0309-non-reasoning",1000000,1.25,2.5],["xai/grok-build-0.1",256000,1.0,2.0],["xai/grok-4.20",1000000,1.25,2.5],["xai/grok-4.20-reasoning",1000000,1.25,2.5],["xai/grok-4.20-non-reasoning",1000000,1.25,2.5],["xai/grok-code-fast",256000,1.0,2.0],["xai/grok-code-fast-1",256000,1.0,2.0]],"mistral":[["mistral/glm-5-2",1048576,1.4,4.4],["mistral/mistral-large-4",1048576,0.7,2.1],["mistral/mistral-large-4-0",1048576,0.7,2.1],["mistral/mistral-large-3",262144,0.5,1.5],["mistral/mistral-medium",262144,1.5,7.5],["mistral/mistral-medium-3-5",262144,1.5,7.5],["mistral/mistral-small",32000,0.1,0.3],["mistral/mistral-tiny",32000,0.25,0.25],["mistral/open-mistral-nemo",128000,0.3,0.3],["mistral/labs-leanstral-1-5",262144,0.0,0.0],["mistral/mistral-medium-3.5",262144,1.5,7.5],["mistral/mistral-vibe-cli-with-tools",262144,1.5,7.5],["mistral/mistral-vibe-cli-fast",262144,0.15,0.6],["mistral/labs-leanstral-1-5-1",262144,0.0,0.0]],"deepseek":[["deepseek/deepseek-chat",131072,0.28,0.42],["deepseek/deepseek-reasoner",131072,0.28,0.42],["deepseek/deepseek-coder",128000,0.14,0.28],["deepseek/deepseek-r1",65536,0.55,2.19],["deepseek/deepseek-v3",65536,0.27,1.1],["deepseek/deepseek-v3.2",163840,0.28,0.4],["deepseek/deepseek-flash",1000000,0.3,1.2],["deepseek/deepseek-v4-flash",1000000,0.3,1.2],["deepseek/deepseek-v4-pro",1000000,1.32,3.96]],"groq":[["groq/openai/gpt-oss-120b",131072,0.33,0.71],["groq/openai/gpt-oss-20b",131072,0.17,0.36],["groq/qwen/qwen3.8-27b",131072,0.8,4.0],["groq/meta-models/muse-spark-open",131072,null,null],["groq/minimaxai/minimax-m2.7",196608,null,null]],"bedrock":[["bedrock/us.moonshotai.kimi-k3.1",868928,4.4,22.0],["bedrock/global.moonshotai.kimi-k3.1",868928,4.0,20.0],["bedrock/global.anthropic.claude-fable-5-2",1000000,8.0,40.0],["bedrock/global.anthropic.claude-mythos-5-2",1000000,8.0,40.0],["bedrock/us.anthropic.claude-fable-5-2",1000000,8.8,44.0],["bedrock/us.anthropic.claude-mythos-5-2",1000000,8.8,44.0],["bedrock/global.openai.gpt-6.2-astra",922000,8.0,40.0],["bedrock/global.openai.gpt-6.2-sol",922000,2.0,10.0],["bedrock/us.openai.gpt-6.2-astra",922000,8.8,44.0],["bedrock/us.openai.gpt-6.2-sol",922000,2.2,11.0],["bedrock/global.amazon.ergo-1.0",868928,1.0,3.0],["bedrock/us.amazon.ergo-1.0",868928,1.1,3.3],["bedrock/global.zai.glm-5.4",872000,1.4,4.4],["bedrock/us.zai.glm-5.4",872000,1.54,4.84]],"vertex_ai":[["vertex_ai/gemini-2.5-flash",1048576,0.3,2.5],["vertex_ai/gemini-3.1-flash-lite",1048576,0.25,1.5],["vertex_ai/gemini-3.5-flash-lite",1048576,0.3,2.5],["vertex_ai/gemini-2.5-flash-lite",1048576,0.1,0.4],["vertex_ai/gemini-2.5-pro",1048576,1.25,10.0],["vertex_ai/gemini-3.5-flash",1048576,1.5,9.0],["vertex_ai/gemini-3.6-flash",1048576,0.75,3.75],["vertex_ai/gemini-3.7-flash",1048576,0.75,3.75],["vertex_ai/gemini-3.8-flash",1048576,0.75,3.75]],"azure":[["azure/gpt-6-sol",922000,2.0,10.0],["azure/gpt-6.1-terra",922000,1.0,5.0],["azure/gpt-6.1-sol",922000,2.0,10.0],["azure/gpt-5.5",922000,5.0,30.0],["azure/gpt-5.4-mini",272000,0.75,4.5],["azure/gpt-5.4-nano",272000,0.2,1.25],["azure/o1",200000,15.0,60.0],["azure/o1-mini",128000,1.1,4.4],["azure/o3",200000,2.0,8.0],["azure/o3-mini",200000,1.1,4.4],["azure/o4-mini",200000,1.1,4.4],["azure/model-router",200000,0.14,0.0],["azure/gpt-6.2-astra",922000,8.0,40.0],["azure/gpt-6.2-sol",922000,2.0,10.0]]};
+
+// ==LOGIC START==
+/* Pure logic: YAML subset parser, config checker, config builder. No DOM access here. */
+
+const ROUTER_KEYS = ["assistants_config","search_tools","guardrail_list","redis_url","redis_host","redis_port","redis_password","redis_db","cache_responses","cache_kwargs","caching_groups","client_ttl","polling_interval","default_priority","dynamic_queue","num_retries","max_fallbacks","timeout","stream_timeout","default_litellm_params","default_max_parallel_requests","set_verbose","debug_level","default_fallbacks","fallbacks","context_window_fallbacks","content_policy_fallbacks","model_group_alias","enable_pre_call_checks","enable_tag_filtering","tag_filtering_match_any","tag_routing_prefix","plugins","retry_after","retry_policy","model_group_retry_policy","allowed_fails","allowed_fails_policy","cooldown_time","disable_cooldowns","fallback_on_unsupported_params","routing_strategy","optional_pre_call_checks","routing_strategy_args","routing_groups","provider_budget_config","alerting_config","router_general_settings","deployment_affinity_ttl_seconds","model_group_affinity_config","ignore_invalid_deployments","enable_health_check_routing","health_check_staleness_threshold","health_check_ignore_transient_errors","background_health_check_model_groups","enable_weighted_failover","enable_mid_stream_fallback_continuation","fallback_access_check","fallback_budget_check","fallback_rate_limit_check","auto_router_capability_limit","session_affinity_repin_on_failover","enable_cross_model_group_collision_check"];
+
+const LITELLM_KEYS = ["success_callback","failure_callback","callbacks","service_callback","turn_off_message_logging","modify_params","reasoning_effort_rounding","enable_preview_features","disable_stop_sequence_limit","redact_user_api_key_info","mcp_aliases","mcp_tool_search","langfuse_default_tags","set_verbose","json_logs","request_correlation_in_logs","suppress_startup_output","default_fallbacks","request_timeout","force_ipv4","disable_aiohttp_transport","http2","content_policy_fallbacks","context_window_fallbacks","cache","cache_params","enable_redis_auth_cache","force_redis_hash_tag_grouping","disable_end_user_cost_tracking","enable_end_user_cost_tracking_prometheus_only","cost_discount_config","cost_margin_config","key_generation_settings","disable_add_transform_inline_image_block","use_chat_completions_url_for_anthropic_messages","route_all_chat_openai_to_responses","skip_system_message_in_guardrail","skip_tool_message_in_guardrail","disable_hf_tokenizer_download","enable_json_schema_validation","enable_key_alias_format_validation","key_alias_pattern","require_managed_files","user_url_validation","user_url_allowed_hosts","default_team_params","budget_reset_time","overwrite_user_with_key_hash","bedrock_request_metadata_fields","vertex_request_label_fields","drop_params","add_function_to_prompt","ssl_verify","return_response_headers","max_budget","max_internal_user_budget","default_max_internal_user_budget","max_ui_session_budget","store_audit_logs","default_key_generate_params","upperbound_key_generate_params","default_internal_user_params","default_team_settings","num_retries","fallbacks","guardrails","expose_router_debug_in_errors","model_fallbacks"];
+
+const GENERAL_KEYS = ["access_group_rules","completion_model","enable_drain_endpoint","drain_endpoint_token","disable_spend_logs","disable_requester_ip_address_logging","disable_spend_updates","disable_master_key_return","disable_env_credential_login","disable_retry_on_max_parallel_request_limit_error","disable_reset_budget","disable_responses_id_security","responses_websocket_session_limit_seconds","allow_unmanaged_response_ids","disable_auto_add_proxy_admin_to_teams","search_tool_deny_by_default","disable_fallbacks_on_per_model_rate_limits","enforce_fallback_model_access","enforce_fallback_budget","enable_jwt_auth","enforce_user_param","enforce_rpm_tpm_on_model_add","enforce_project_model_quota","reject_clientside_metadata_tags","request_tag_mappings","missing_session_id","disable_batch_input_file_rate_limiting","disable_budget_reservation","allowed_routes","artifacts_enabled","artifact_settings","key_management_system","master_key","meter_webrtc_calls","dangerously_permit_weak_or_unset_master_key","database_url","database_connection_pool_limit","database_connection_timeout","database_connect_timeout","database_socket_timeout","database_statement_timeout","database_lock_timeout","database_extra_connection_params","database_disable_prepared_statements","allow_requests_on_db_unavailable","fail_closed_budget_enforcement","fail_closed_rate_limit_enforcement","custom_auth","max_parallel_requests","global_max_parallel_requests","max_in_flight_requests_per_worker","max_queued_requests_per_worker","admission_queue_timeout_seconds","cancel_on_disconnect","infer_model_from_keys","background_health_checks","health_check_interval","alerting","alerting_threshold","health_check_details","public_routes","alert_types","enforced_params","enable_oauth2_auth","use_x_forwarded_for","service_account_settings","image_generation_model","store_model_in_db","supported_db_objects","vector_store_deny_by_default","user_mcp_management_mode","store_prompts_in_spend_logs","redact_tokens_in_spend_logs","spend_logs_metadata_fields","max_request_size_mb","max_response_size_mb","max_batch_file_size_mb","max_batch_file_records","max_batch_file_uploads_per_day","max_file_downloads_per_minute","max_file_size_mb","allowed_file_extensions","proxy_budget_rescheduler_min_time","proxy_budget_rescheduler_max_time","proxy_batch_write_at","proxy_batch_polling_interval","proxy_config_reload_interval_seconds","scheduled_job_stagger","alerting_args","custom_key_generate","custom_key_update","custom_key_policy","self_serve_budget_policy","allowed_ips","alert_to_webhook_url","key_management_settings","user_api_key_cache_ttl","user_api_key_cache_max_size","disable_prisma_schema_update","litellm_key_header_name","moderation_model","custom_sso","include_call_id_in_error_body","allow_client_side_credentials","allowed_client_side_s3_buckets","allowed_client_side_s3_endpoint_urls","enable_health_check_routing","background_health_check_model_groups","health_check_ignore_transient_errors","health_check_concurrency","health_check_staleness_threshold","coordination_redis"];
+
+const TOP_KEYS = ["model_list","litellm_settings","general_settings","router_settings","environment_variables","callback_settings","worker_registry","include","guardrails","mcp_servers","mcp_tools","credential_list","search_tools","vector_store_registry","prompts","policies","policy_attachments","pass_through_endpoints","plugins","agents","agent_list","assistant_settings","finetune_settings","files_settings","sandbox_tools","default_vertex_config","custom_guardrail_classes","classifier_plugin"];
+
+const DEPLOYMENT_KEYS = ["model_name","litellm_params","model_info"];
+const LITELLM_PARAM_KEYS = ["model","api_key","api_base","api_version","rpm","tpm","timeout","stream_timeout","max_retries","organization","aws_access_key_id","aws_secret_access_key","aws_region_name","aws_session_token","aws_role_name","aws_profile_name","vertex_project","vertex_location","vertex_credentials","custom_llm_provider","tags","weight","order","max_parallel_requests","input_cost_per_token","output_cost_per_token","region_name","use_in_pass_through","merge_reasoning_content_in_choices","drop_params","extra_headers","headers","model_info","base_model","litellm_credential_name","configurable_clientside_auth_params","mock_response","budget_duration","max_budget","api_type","azure_ad_token","tenant_id","client_id","client_secret","azure_username","azure_password","seed","temperature","max_tokens","top_p","stop","reasoning_effort","thinking","num_retries"];
+
+const ROUTING_STRATEGIES = ["simple-shuffle","least-busy","usage-based-routing","latency-based-routing","cost-based-routing","usage-based-routing-v2","lar1"];
+const RETRY_POLICY_KEYS = ["BadRequestErrorRetries","AuthenticationErrorRetries","TimeoutErrorRetries","RateLimitErrorRetries","ContentPolicyViolationErrorRetries","InternalServerErrorRetries","ServiceUnavailableErrorRetries","NotFoundErrorRetries","DefaultRetries"];
+const CACHE_TYPES = ["redis","redis-semantic","valkey-semantic","qdrant-semantic","s3","gcs","local","disk"];
+
+// Keys that only the Router reads (documented under router_settings)
+const ROUTER_ONLY = {routing_strategy:"error",routing_strategy_args:"error",redis_host:"error",redis_port:"error",redis_password:"error",redis_url:"warn",model_group_alias:"error",allowed_fails:"warn",allowed_fails_policy:"warn",cooldown_time:"warn",enable_pre_call_checks:"warn",retry_policy:"warn",model_group_retry_policy:"warn",disable_cooldowns:"warn",enable_tag_filtering:"warn",optional_pre_call_checks:"warn",routing_groups:"error",provider_budget_config:"warn"};
+const GENERAL_ONLY = ["master_key","database_url","store_model_in_db","background_health_checks","health_check_interval","alerting","max_parallel_requests","global_max_parallel_requests","custom_auth","allowed_ips","public_routes","disable_spend_logs","enforce_user_param"];
+const LITELLM_ONLY = ["cache","cache_params","success_callback","failure_callback","callbacks","drop_params","max_budget","upperbound_key_generate_params","default_key_generate_params","request_timeout","set_verbose","json_logs","default_team_settings"];
+
+const SECRET_KEY_RE = /(^|_)(api_key|secret|secret_access_key|password|token|master_key|salt_key|credentials|client_secret|auth_token|access_key_id)$/i;
+const SECRET_VALUE_RES = [
+  [/^sk-ant-[A-Za-z0-9_-]{8,}/, "an Anthropic key"],
+  [/^sk-(proj-|svcacct-|admin-)?[A-Za-z0-9_-]{16,}/, "an OpenAI-style key"],
+  [/^AKIA[0-9A-Z]{12,}/, "an AWS access key id"],
+  [/^AIza[0-9A-Za-z_-]{20,}/, "a Google API key"],
+  [/^gsk_[A-Za-z0-9]{16,}/, "a Groq key"],
+  [/^xai-[A-Za-z0-9]{16,}/, "an xAI key"],
+  [/^sk-or-[A-Za-z0-9-]{16,}/, "an OpenRouter key"],
+  [/^hf_[A-Za-z0-9]{16,}/, "a Hugging Face token"],
+  [/^[A-Fa-f0-9]{32}$/, "an Azure-style 32-character key"]
+];
+
+/* ---------- helpers ---------- */
+function editDistance(a, b) {
+  a = a.toLowerCase(); b = b.toLowerCase();
+  const m = a.length, n = b.length;
+  if (Math.abs(m - n) > 3) return 99;
+  let prev = Array.from({length: n + 1}, (_, j) => j);
+  for (let i = 1; i <= m; i++) {
+    const cur = [i];
+    for (let j = 1; j <= n; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    prev = cur;
+  }
+  return prev[n];
+}
+function normKey(k) { return String(k).replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/-/g, "_").toLowerCase(); }
+function suggest(key, list, maxDist) {
+  const nk = normKey(key);
+  if (nk !== key && list.includes(nk)) return nk;
+  let best = null, bestD = (maxDist == null ? 2 : maxDist) + 1;
+  for (const c of list) {
+    const d = editDistance(nk, c);
+    if (d < bestD) { bestD = d; best = c; }
+  }
+  if (!best && nk.length > 5) {
+    for (const c of list) { if (c.length > 5 && (c.startsWith(nk) || nk.startsWith(c))) return c; }
+  }
+  return best;
+}
+function isObj(v) { return v !== null && typeof v === "object" && !Array.isArray(v); }
+function has(o, k) { return isObj(o) && Object.prototype.hasOwnProperty.call(o, k); }
+function isEnvRef(v) { return typeof v === "string" && /^os\.environ\/[A-Za-z_][A-Za-z0-9_]*$/.test(v); }
+function bareModelProvider(name) {
+  for (const p in BARE_MODELS) { if (BARE_MODELS[p].includes(name)) return p; }
+  return null;
+}
+
+/* ---------- YAML subset parser (block maps, block lists, flow [..]/{..}, scalars, comments) ---------- */
+function parseYAML(text) {
+  const errors = [], dupes = [], lineOf = Object.create(null);
+  const raw = String(text).replace(/\r\n?/g, "\n").split("\n");
+  const L = [];
+  for (let i = 0; i < raw.length; i++) {
+    const r = raw[i];
+    const lead = r.match(/^[ \t]*/)[0];
+    if (lead.includes("\t") && r.trim() !== "") {
+      errors.push({line: i + 1, msg: "Tab character used for indentation. YAML only allows spaces, so the proxy fails to load this file."});
+    }
+    const body = stripComment(r.slice(lead.length)).replace(/\s+$/, "");
+    if (body === "" || body === "---" || body === "...") continue;
+    L.push({no: i + 1, indent: lead.replace(/\t/g, "  ").length, text: body});
+  }
+  let idx = 0;
+  function err(ln, msg) { errors.push({line: ln ? ln.no : raw.length, msg}); }
+  function isSeqItem(t) { return t === "-" || t.startsWith("- "); }
+  function block(path) {
+    const ln = L[idx];
+    if (!ln) return null;
+    return isSeqItem(ln.text) ? seq(ln.indent, path) : map(ln.indent, path);
+  }
+  function seq(ind, path) {
+    const arr = [];
+    while (idx < L.length && L[idx].indent === ind && isSeqItem(L[idx].text)) {
+      const ln = L[idx];
+      const p = path + "[" + arr.length + "]";
+      lineOf[p] = ln.no;
+      const rest = ln.text === "-" ? "" : ln.text.slice(1).replace(/^\s+/, "");
+      const off = ind + (ln.text.length - rest.length);
+      if (rest === "") {
+        idx++;
+        if (idx < L.length && L[idx].indent > ind) arr.push(block(p)); else arr.push(null);
+        continue;
+      }
+      if (isSeqItem(rest) || findMapColon(rest) >= 0) {
+        L[idx] = {no: ln.no, indent: off, text: rest};
+        arr.push(block(p));
+        continue;
+      }
+      arr.push(inlineValue(rest, ind, p));
+    }
+    if (idx < L.length && L[idx].indent > ind) { err(L[idx], "Unexpected indentation inside a list (" + L[idx].indent + " spaces). Check that this line lines up with the item above it."); skipDeeper(ind); }
+    return arr;
+  }
+  function skipDeeper(ind) { while (idx < L.length && L[idx].indent > ind) idx++; }
+  function map(ind, path) {
+    const obj = {};
+    while (idx < L.length) {
+      const ln = L[idx];
+      if (ln.indent < ind) break;
+      if (ln.indent > ind) { err(ln, "Unexpected indentation (" + ln.indent + " spaces where " + ind + " were expected). This usually means a key is indented under a value instead of a parent key."); skipDeeper(ind); continue; }
+      if (isSeqItem(ln.text)) { err(ln, "List item found where a \"key: value\" line was expected."); idx++; skipDeeper(ind); continue; }
+      const c = findMapColon(ln.text);
+      if (c < 0) { err(ln, "Expected \"key: value\" but found \"" + ln.text.slice(0, 40) + "\". A colon followed by a space is required."); idx++; continue; }
+      let key = ln.text.slice(0, c).trim();
+      if (/^["']/.test(key)) key = String(scalar(key, ln));
+      if (key === "__proto__") key = "__proto_key__";
+      const rest = ln.text.slice(c + 1).trim();
+      const p = path ? path + "." + key : key;
+      if (Object.prototype.hasOwnProperty.call(obj, key)) dupes.push({line: ln.no, key, path: p, first: lineOf[p]});
+      lineOf[p] = ln.no;
+      if (rest === "") {
+        idx++;
+        if (idx < L.length && L[idx].indent > ind) obj[key] = block(p);
+        else if (idx < L.length && L[idx].indent === ind && isSeqItem(L[idx].text)) obj[key] = seq(ind, p);
+        else obj[key] = null;
+      } else if (/^[|>][+-]?\d*$/.test(rest)) {
+        idx++;
+        const parts = [];
+        while (idx < L.length && L[idx].indent > ind) { parts.push(L[idx].text); idx++; }
+        obj[key] = parts.join(rest[0] === "|" ? "\n" : " ");
+      } else {
+        obj[key] = inlineValue(rest, ind, p);
+      }
+    }
+    return obj;
+  }
+  function inlineValue(rest, ind, p) {
+    const ln = L[idx];
+    if (rest[0] === "[" || rest[0] === "{") {
+      let s = rest;
+      idx++;
+      while (bracketDepth(s) > 0 && idx < L.length && (L[idx].indent > ind || /^[\]}]/.test(L[idx].text))) { s += " " + L[idx].text; idx++; }
+      try { return parseFlow(s); } catch (e) { err(ln, e.message); return null; }
+    }
+    if (rest[0] === "&" || rest[0] === "*") { err(ln, "YAML anchors/aliases are not checked by this tool; the value was skipped."); idx++; return null; }
+    idx++;
+    let s = rest;
+    if (!/^["']/.test(rest)) {
+      while (idx < L.length && L[idx].indent > ind && !isSeqItem(L[idx].text) && findMapColon(L[idx].text) < 0) { s += " " + L[idx].text; idx++; }
+    }
+    return scalar(s, ln);
+  }
+  function scalar(s, ln) {
+    if (s[0] === '"') {
+      if (s.length < 2 || s[s.length - 1] !== '"') { err(ln, "Unterminated double-quoted string."); return s.slice(1); }
+      try { return JSON.parse(s); } catch (e) { return s.slice(1, -1); }
+    }
+    if (s[0] === "'") {
+      if (s.length < 2 || s[s.length - 1] !== "'") { err(ln, "Unterminated single-quoted string."); return s.slice(1); }
+      return s.slice(1, -1).replace(/''/g, "'");
+    }
+    return plain(s);
+  }
+  const value = L.length ? block("") : null;
+  if (idx < L.length) err(L[idx], "Could not parse from this line on. Check indentation of the top-level keys (they should start at column 1).");
+  return {value, errors, dupes, lineOf};
+}
+function plain(s) {
+  if (/^(null|Null|NULL|~)$/.test(s)) return null;
+  if (/^(true|True|TRUE|yes|Yes|YES|on|On|ON)$/.test(s)) return true;
+  if (/^(false|False|FALSE|no|No|NO|off|Off|OFF)$/.test(s)) return false;
+  if (/^[-+]?(0|[1-9][0-9_]*)$/.test(s)) return parseInt(s.replace(/_/g, ""), 10);
+  if (/^[-+]?([0-9][0-9_]*)?\.[0-9_]*([eE][-+][0-9]+)?$/.test(s) && /\d/.test(s)) return parseFloat(s.replace(/_/g, ""));
+  return s;
+}
+function stripComment(s) {
+  let q = null;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (q) {
+      if (c === "\\" && q === '"') { i++; continue; }
+      if (c === q) { if (q === "'" && s[i + 1] === "'") { i++; continue; } q = null; }
+      continue;
+    }
+    if ((c === '"' || c === "'") && (i === 0 || /[\s\[{,:]/.test(s[i - 1]))) { q = c; continue; }
+    if (c === "#" && (i === 0 || /\s/.test(s[i - 1]))) return s.slice(0, i);
+  }
+  return s;
+}
+function findMapColon(t) {
+  if (t[0] === "[" || t[0] === "{") return -1;
+  let q = null;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (q) { if (c === "\\" && q === '"') { i++; continue; } if (c === q) q = null; continue; }
+    if ((c === '"' || c === "'") && i === 0) { q = c; continue; }
+    if (c === ":" && (i + 1 === t.length || t[i + 1] === " ")) return i;
+  }
+  return -1;
+}
+function bracketDepth(s) {
+  let d = 0, q = null;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (q) { if (c === "\\" && q === '"') { i++; continue; } if (c === q) q = null; continue; }
+    if (c === '"' || c === "'") q = c;
+    else if (c === "[" || c === "{") d++;
+    else if (c === "]" || c === "}") d--;
+  }
+  return d;
+}
+function parseFlow(s) {
+  let i = 0;
+  const fail = (m) => { throw new Error("Flow value error: " + m + " (near \"" + s.slice(Math.max(0, i - 12), i + 12) + "\")"); };
+  const ws = () => { while (i < s.length && /\s/.test(s[i])) i++; };
+  function quoted() {
+    const qc = s[i]; let j = i + 1, out = "";
+    while (j < s.length) {
+      const c = s[j];
+      if (qc === '"' && c === "\\") { out += s[j + 1] === "n" ? "\n" : s[j + 1]; j += 2; continue; }
+      if (c === qc) { if (qc === "'" && s[j + 1] === "'") { out += "'"; j += 2; continue; } break; }
+      out += c; j++;
+    }
+    if (j >= s.length) fail("unterminated string");
+    i = j + 1; return out;
+  }
+  function plainTok(stopColon) {
+    const st = i;
+    while (i < s.length && !",]}".includes(s[i]) && !(stopColon && s[i] === ":" && (i + 1 >= s.length || /[\s,\]}]/.test(s[i + 1])))) i++;
+    return s.slice(st, i).trim();
+  }
+  function val() {
+    ws();
+    const c = s[i];
+    if (c === "[") {
+      i++; const a = []; ws();
+      if (s[i] === "]") { i++; return a; }
+      for (;;) {
+        a.push(val()); ws();
+        if (s[i] === ",") { i++; ws(); if (s[i] === "]") { i++; return a; } continue; }
+        if (s[i] === "]") { i++; return a; }
+        fail("expected , or ]");
+      }
+    }
+    if (c === "{") {
+      i++; const o = {}; ws();
+      if (s[i] === "}") { i++; return o; }
+      for (;;) {
+        ws();
+        const k = (s[i] === '"' || s[i] === "'") ? quoted() : plainTok(true);
+        ws();
+        if (s[i] !== ":") fail("expected : after key \"" + k + "\"");
+        i++;
+        o[String(k)] = val(); ws();
+        if (s[i] === ",") { i++; ws(); if (s[i] === "}") { i++; return o; } continue; }
+        if (s[i] === "}") { i++; return o; }
+        fail("expected , or }");
+      }
+    }
+    if (c === '"' || c === "'") return quoted();
+    if (i >= s.length) fail("missing value");
+    return plain(plainTok(false));
+  }
+  const v = val(); ws();
+  if (i < s.length) fail("unexpected text after the closing bracket");
+  return v;
+}
+
+/* ---------- checker ---------- */
+function checkConfig(text) {
+  const issues = [];
+  const parsed = parseYAML(text);
+  const lineFor = (path) => {
+    let p = path;
+    while (p) {
+      if (parsed.lineOf[p] != null) return parsed.lineOf[p];
+      const m = p.match(/^(.*)(\.[^.\[\]]+|\[\d+\])$/);
+      p = m ? m[1] : "";
+    }
+    return null;
+  };
+  const add = (sev, path, title, detail, fix, line) => issues.push({sev, path, line: line != null ? line : lineFor(path), title, detail: detail || "", fix: fix || ""});
+
+  for (const e of parsed.errors) add("error", "", "YAML syntax", e.msg, "", e.line);
+  for (const d of parsed.dupes) add("warn", d.path, "Duplicate key \"" + d.key + "\"", "The key appears twice in the same block (first on line " + d.first + "). YAML keeps only the last one, so the earlier settings are silently dropped.", "Merge both blocks into one.", d.line);
+
+  const cfg = parsed.value;
+  const stats = {deployments: 0, groups: 0, envVars: []};
+  if (cfg == null) { if (!parsed.errors.length) add("error", "", "Empty config", "Nothing to check. Paste a config.yaml.", ""); return finish(); }
+  if (!isObj(cfg)) { add("error", "", "Top level is not a mapping", "The file must start with keys such as model_list:, litellm_settings:, router_settings:, general_settings:.", "Remove leading dashes or indentation on the top-level keys."); return finish(); }
+
+  // top-level keys
+  for (const k of Object.keys(cfg)) {
+    if (TOP_KEYS.includes(k)) continue;
+    if (ROUTER_KEYS.includes(k)) { add("error", k, "\"" + k + "\" is at the top level", "This is a Router setting. The proxy only reads it under router_settings:.", "Indent it under router_settings:."); continue; }
+    if (GENERAL_KEYS.includes(k)) { add("error", k, "\"" + k + "\" is at the top level", "This is a proxy setting. The proxy only reads it under general_settings:.", "Indent it under general_settings:."); continue; }
+    if (LITELLM_KEYS.includes(k)) { add("error", k, "\"" + k + "\" is at the top level", "This belongs under litellm_settings:.", "Indent it under litellm_settings:."); continue; }
+    if (LITELLM_PARAM_KEYS.includes(k) && k !== "model_info") { add("error", k, "\"" + k + "\" is at the top level", "Deployment settings belong under model_list[n].litellm_params. At the top level the proxy never reads it.", "Move it into the litellm_params of the deployment it applies to."); continue; }
+    const s = suggest(k, TOP_KEYS, 3);
+    if (s) add("error", k, "Unknown top-level key \"" + k + "\"", "The proxy ignores keys it does not know, so everything under it is skipped.", "Did you mean \"" + s + "\"?");
+    else add("info", k, "Unrecognised top-level key \"" + k + "\"", "Not one of the sections the proxy reads in proxy_server.py. If this is intentional (for example a custom section), ignore this.", "");
+  }
+
+  const ls = cfg.litellm_settings, rs = cfg.router_settings, gs = cfg.general_settings;
+  for (const [name, sec] of [["litellm_settings", ls], ["router_settings", rs], ["general_settings", gs], ["environment_variables", cfg.environment_variables]]) {
+    if (has(cfg, name) && sec != null && !isObj(sec)) add("error", name, name + " must be a mapping", "Found a " + (Array.isArray(sec) ? "list" : typeof sec) + ". Use \"key: value\" lines indented under " + name + ":.", "Remove the leading \"- \" from the lines under " + name + ".");
+  }
+
+  // model_list
+  const ml = cfg.model_list;
+  const groups = Object.create(null);
+  const wildcard = [];
+  if (!has(cfg, "model_list")) {
+    if (!(isObj(gs) && gs.store_model_in_db === true)) add("warn", "", "No model_list", "Without model_list the proxy has no models to route to (unless you add them in the UI with store_model_in_db: true).", "Add a model_list: section.");
+  } else if (!Array.isArray(ml)) {
+    add("error", "model_list", "model_list must be a list", "Each deployment starts with \"- model_name: ...\".", "Put a dash before each model_name.");
+  } else {
+    ml.forEach((dep, i) => checkDeployment(dep, i));
+    stats.deployments = ml.length;
+  }
+  function checkDeployment(dep, i) {
+    const p = "model_list[" + i + "]";
+    if (!isObj(dep)) { add("error", p, "Deployment " + (i + 1) + " is not a mapping", "Each list item needs model_name and litellm_params.", ""); return; }
+    for (const k of Object.keys(dep)) {
+      if (DEPLOYMENT_KEYS.includes(k)) continue;
+      if (["model", "api_key", "api_base", "api_version"].includes(k)) add("error", p + "." + k, "\"" + k + "\" is outside litellm_params", "It sits next to model_name, where the proxy ignores it. The deployment then has no " + k + ".", "Indent it two more spaces so it is under litellm_params:.");
+      else if (["rpm", "tpm", "timeout", "stream_timeout", "max_retries"].includes(k)) add("warn", p + "." + k, "\"" + k + "\" is outside litellm_params", "The docs set per-deployment " + k + " inside litellm_params.", "Move it under litellm_params:.");
+      else if (LITELLM_PARAM_KEYS.includes(k)) add("warn", p + "." + k, "\"" + k + "\" is outside litellm_params", "Provider parameters are read from litellm_params.", "Move it under litellm_params:.");
+      else { const s = suggest(k, DEPLOYMENT_KEYS, 3); add(s ? "error" : "warn", p + "." + k, "Unknown deployment key \"" + k + "\"", "A deployment only has model_name, litellm_params and model_info.", s ? "Did you mean \"" + s + "\"?" : "Remove it or move it into litellm_params."); }
+    }
+    const mn = dep.model_name;
+    if (mn == null || mn === "") add("error", p, "Deployment " + (i + 1) + " has no model_name", "model_name is the name clients send in the request.", "Add model_name: <public name>.");
+    else if (typeof mn !== "string") add("warn", p + ".model_name", "model_name is not a string", "Found " + JSON.stringify(mn) + ". Quote it so YAML keeps it as text.", "model_name: \"" + mn + "\"");
+    const lp = dep.litellm_params;
+    if (!has(dep, "litellm_params")) { if (!has(dep, "model")) add("error", p, "Deployment " + (i + 1) + " has no litellm_params", "litellm_params.model tells LiteLLM which provider and model to call.", "Add litellm_params: with model: <provider>/<model>."); }
+    else if (lp == null) add("error", p + ".litellm_params", "litellm_params is empty", "The keys below it are probably not indented far enough, so YAML reads them as siblings of litellm_params.", "Indent the lines under litellm_params: by two more spaces.");
+    else if (!isObj(lp)) add("error", p + ".litellm_params", "litellm_params must be a mapping", "", "");
+    if (mn != null) {
+      const g = String(mn);
+      (groups[g] = groups[g] || []).push({i, lp: isObj(lp) ? lp : {}});
+      if (g.includes("*")) wildcard.push(g);
+    }
+    if (!isObj(lp)) return;
+    for (const k of Object.keys(lp)) {
+      if (LITELLM_PARAM_KEYS.includes(k)) continue;
+      const s = suggest(k, LITELLM_PARAM_KEYS, 2);
+      if (s) add("warn", p + ".litellm_params." + k, "Possible typo \"" + k + "\" in litellm_params", "Unknown keys here are passed to the provider call as-is, or ignored.", "Did you mean \"" + s + "\"?");
+    }
+    const model = lp.model;
+    if (model == null || model === "") { add("error", p + ".litellm_params", "litellm_params.model is missing", "Without it the proxy cannot call a provider and requests to \"" + mn + "\" fail.", "Add model: <provider>/<model-id>, for example openai/gpt-6.1-sol."); return; }
+    if (typeof model !== "string") { add("error", p + ".litellm_params.model", "litellm_params.model must be a string", "Found " + (Array.isArray(model) ? "a list" : typeof model) + ".", "Use one string such as anthropic/claude-sonnet-5."); return; }
+    checkProvider(model, lp, p);
+    for (const nk of ["rpm", "tpm", "timeout", "stream_timeout", "max_retries"]) {
+      if (has(lp, nk) && lp[nk] !== null && typeof lp[nk] !== "number") add("error", p + ".litellm_params." + nk, nk + " must be a number", "Found \"" + lp[nk] + "\". Units are fixed (" + (nk === "rpm" ? "requests per minute" : nk === "tpm" ? "tokens per minute" : nk === "max_retries" ? "count" : "seconds") + "), so write the number only.", nk + ": " + (parseFloat(lp[nk]) || 0));
+      else if (typeof lp[nk] === "number" && lp[nk] < 0) add("error", p + ".litellm_params." + nk, nk + " cannot be negative", "", "");
+    }
+  }
+  function checkProvider(model, lp, p) {
+    const mp = p + ".litellm_params.model";
+    if (model === "*") return;
+    const slash = model.indexOf("/");
+    if (slash < 0) {
+      const prov = bareModelProvider(model);
+      if (prov) add("info", mp, "Provider inferred for \"" + model + "\"", "There is no provider prefix, but LiteLLM's model map lists \"" + model + "\" under " + prov + ", so it resolves. An explicit prefix makes the config easier to read.", "model: " + prefixFor(prov) + model);
+      else add("error", mp, "\"LLM Provider NOT provided\" for \"" + model + "\"", "\"" + model + "\" has no provider prefix and is not in LiteLLM's model map, so the first request fails with \"LLM Provider NOT provided\".", lp.api_base ? "If api_base is an OpenAI-compatible server, use model: openai/" + model + " (or hosted_vllm/" + model + " for vLLM)." : "Add the provider prefix, for example openai/" + model + " or anthropic/" + model + ".");
+      return;
+    }
+    const prefix = model.slice(0, slash);
+    if (!LLM_PROVIDERS.includes(prefix)) {
+      const s = suggest(prefix, LLM_PROVIDERS, 2);
+      if (lp.api_base && (/[A-Z.]/.test(prefix) || prefix.includes("-") || !s)) add("error", mp, "\"" + prefix + "/\" is not a LiteLLM provider", "The text before the first slash must be a provider. \"" + model + "\" looks like an organisation/model id, so the request fails with \"LLM Provider NOT provided\".", "For the OpenAI-compatible server at api_base use model: openai/" + model + " (or hosted_vllm/" + model + " for vLLM)." + (s ? " If you meant the " + s + " provider, use " + s + "/." : ""));
+      else if (s) add("error", mp, "Unknown provider prefix \"" + prefix + "/\"", "LiteLLM does not have a provider called \"" + prefix + "\". The request fails with \"LLM Provider NOT provided\".", "Did you mean \"" + s + "/" + model.slice(slash + 1) + "\"?");
+      else add("error", mp, "\"" + prefix + "/\" is not a LiteLLM provider", "The text before the first slash must be a provider. \"" + model + "\" looks like an organisation/model id (common with Hugging Face style names), so LiteLLM cannot tell which API to call.", lp.api_base ? "For an OpenAI-compatible server at api_base, use model: openai/" + model + " (or hosted_vllm/" + model + " for vLLM)." : "Prefix the provider, for example together_ai/" + model + " or openai/" + model + " with an api_base.");
+      return;
+    }
+    const rest = model.slice(slash + 1);
+    if (rest === "") add("error", mp, "Model id is empty after \"" + prefix + "/\"", "", "");
+    const need = (k, envName, sev, why) => {
+      if (!has(lp, k) || lp[k] == null || lp[k] === "") add(sev, p + ".litellm_params", prefix + " deployment without " + k, why + (envName ? " Without it LiteLLM falls back to the " + envName + " environment variable." : ""), k + ": os.environ/" + (envName || k.toUpperCase()));
+    };
+    if (prefix === "azure" || prefix === "azure_text") {
+      need("api_base", "AZURE_API_BASE", "warn", "Azure needs your resource endpoint.");
+      need("api_version", "AZURE_API_VERSION", "warn", "Azure requests need an API version.");
+    } else if (["hosted_vllm", "openai_like", "custom_openai", "llamafile", "lm_studio", "xinference", "triton", "oobabooga"].includes(prefix)) {
+      if (!lp.api_base) add("warn", p + ".litellm_params", prefix + " deployment without api_base", "Self-hosted providers need the server URL.", "api_base: http://<host>:<port>/v1");
+    } else if (prefix === "openai" && !lp.api_base && !bareModelProvider(rest) && rest !== "*") {
+      add("info", mp, "\"" + rest + "\" is not a known OpenAI model", "Without api_base this goes to api.openai.com. If it is your own OpenAI-compatible server, add api_base.", "api_base: https://<your-server>/v1");
+    } else if (prefix === "bedrock" && !lp.aws_region_name) {
+      add("info", p + ".litellm_params", "Bedrock deployment without aws_region_name", "LiteLLM will use the AWS_REGION_NAME environment variable.", "aws_region_name: os.environ/AWS_REGION_NAME");
+    } else if (prefix === "vertex_ai" && !lp.vertex_project) {
+      add("info", p + ".litellm_params", "Vertex AI deployment without vertex_project", "LiteLLM falls back to VERTEXAI_PROJECT or the project in your Google credentials.", "vertex_project: \"my-gcp-project\"");
+    }
+  }
+
+  // walk every value: secrets and env var references
+  const envVars = new Set();
+  (function walk(v, path, key) {
+    if (Array.isArray(v)) { v.forEach((x, i) => walk(x, path + "[" + i + "]", key)); return; }
+    if (isObj(v)) { for (const k of Object.keys(v)) walk(v[k], path ? path + "." + k : k, k); return; }
+    if (typeof v !== "string") return;
+    const s = v.trim();
+    if (isEnvRef(s)) { envVars.add(s.slice(11)); return; }
+    let m;
+    if ((m = s.match(/^\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?$/))) { add("error", path, "\"" + s + "\" is not expanded", "The proxy loads the file with yaml.safe_load and only resolves values that start with os.environ/. This literal text is sent as-is (for an api_key that means a 401 from the provider).", key + ": os.environ/" + m[1]); envVars.add(m[1]); return; }
+    if ((m = s.match(/^os\.(?:environ(?:\.get)?\s*[\[\.(]\s*["']?|getenv\s*\(\s*["']?|environ\/\s+)([A-Za-z_][A-Za-z0-9_]*)/i)) && !isEnvRef(s)) { add("error", path, "Malformed environment reference \"" + s + "\"", "LiteLLM only recognises the exact form os.environ/VAR_NAME (no spaces, no brackets).", key + ": os.environ/" + m[1]); envVars.add(m[1]); return; }
+    if (/^os\.environ\/?$/i.test(s)) { add("error", path, "Empty environment reference", "", key + ": os.environ/VAR_NAME"); return; }
+    if (/^OS\.ENVIRON\//.test(s) || /^Os\.environ\//.test(s)) { add("error", path, "Wrong case in \"" + s + "\"", "The prefix is case-sensitive: os.environ/", key + ": os." + "environ/" + s.split("/")[1]); return; }
+    if (key && SECRET_KEY_RE.test(key) && s !== "" && !(/credentials$/i.test(key) && (/\.json$/i.test(s) || s.startsWith("/"))) && !/^(none|null|fake|dummy|anything|placeholder|x+|-|sk-1234|sk-xxx+|<.*>|your[-_].*|.*\$.*)$/i.test(s)) {
+      if (key === "master_key" && !s.startsWith("sk-")) return;
+      const hit = SECRET_VALUE_RES.find(([re]) => re.test(s));
+      add(hit ? "error" : "warn", path, "Plaintext secret in " + key, (hit ? "This looks like " + hit[1] + ". " : "This value is stored in the file as plain text. ") + "Anyone who can read the config (or the repo it is committed to) gets the credential.", key + ": os.environ/" + suggestEnvName(path, key, cfg));
+      return;
+    }
+    if (key === "database_url" && /:\/\/[^:\/]+:[^@\/]+@/.test(s)) add("warn", path, "Database password in plain text", "database_url contains a password.", "database_url: os.environ/DATABASE_URL");
+  })(cfg, "", "");
+  stats.envVars = Array.from(envVars).sort();
+
+  // section checks
+  const allNames = Object.keys(groups);
+  const aliases = isObj(rs) && isObj(rs.model_group_alias) ? Object.keys(rs.model_group_alias) : [];
+  stats.groups = allNames.length;
+  const exists = (name) => allNames.includes(name) || aliases.includes(name) || wildcard.some(w => new RegExp("^" + w.split("*").map(x => x.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*") + "$").test(name));
+
+  function checkStrategy(st, path) {
+    if (!ROUTING_STRATEGIES.includes(st)) { const s = suggest(String(st), ROUTING_STRATEGIES, 4); add("error", path, "Unknown routing_strategy \"" + st + "\"", "Valid values: " + ROUTING_STRATEGIES.join(", ") + ".", s ? "Did you mean \"" + s + "\"?" : "routing_strategy: simple-shuffle"); }
+    else if (st === "usage-based-routing" || st === "usage-based-routing-v2") add("info", path, st + " has a performance cost", "The routing docs say usage-based routing is not recommended for production due to performance impacts and recommend simple-shuffle (weighted by rpm/tpm).", "routing_strategy: simple-shuffle");
+    else if (st === "lar1") add("info", path, "lar1 is async-only", "The routing docs list lar1 as async only.", "");
+  }
+  if (isObj(ls)) {
+    if (has(ls, "routing_strategy")) checkStrategy(ls.routing_strategy, "litellm_settings.routing_strategy");
+    for (const k of Object.keys(ls)) {
+      if (has(ROUTER_ONLY, k)) add(ROUTER_ONLY[k], "litellm_settings." + k, "\"" + k + "\" is under litellm_settings", "The proxy copies every litellm_settings key onto the litellm module, but the Router reads " + k + " only from router_settings, so here it " + (ROUTER_ONLY[k] === "error" ? "has no effect." : "is likely ignored."), "Move it to router_settings:.");
+      else if (GENERAL_ONLY.includes(k)) add("error", "litellm_settings." + k, "\"" + k + "\" is under litellm_settings", "It is a general_settings key, so the proxy does not use it here.", "Move it to general_settings:.");
+      else if (k === "model_fallbacks") add("error", "litellm_settings.model_fallbacks", "litellm_settings.model_fallbacks has no effect", "The proxy logs: \"litellm_settings.model_fallbacks has no effect on the proxy, set router_settings.fallbacks instead\".", "Rename it to fallbacks under router_settings:.");
+      else if (!LITELLM_KEYS.includes(k)) { const s = suggest(k, LITELLM_KEYS.concat(Object.keys(ROUTER_ONLY)), 2); if (s) add("warn", "litellm_settings." + k, "Possible typo \"" + k + "\"", "Unknown litellm_settings keys are set on the litellm module and then never read.", "Did you mean \"" + s + "\"?"); }
+    }
+    if (ls.cache === true && !has(ls, "cache_params")) add("info", "litellm_settings.cache", "Cache on with default Redis", "With no cache_params, LiteLLM uses Redis and reads REDIS_HOST, REDIS_PORT and REDIS_PASSWORD (or REDIS_URL) from the environment.", "Set those variables, or add cache_params: {type: local} for an in-memory cache.");
+    if (has(ls, "cache_params") && ls.cache !== true) add("warn", "litellm_settings.cache_params", "cache_params set but cache is not true", "Caching is only enabled by cache: true.", "Add cache: true under litellm_settings.");
+    if (isObj(ls.cache_params) && has(ls.cache_params, "type") && !CACHE_TYPES.includes(ls.cache_params.type)) { const s = suggest(String(ls.cache_params.type), CACHE_TYPES, 3); add("error", "litellm_settings.cache_params.type", "Unknown cache type \"" + ls.cache_params.type + "\"", "Valid types: " + CACHE_TYPES.join(", ") + ".", s ? "Did you mean \"" + s + "\"?" : ""); }
+    for (const nk of ["request_timeout", "num_retries", "max_budget"]) if (has(ls, nk) && ls[nk] !== null && typeof ls[nk] !== "number") add("error", "litellm_settings." + nk, nk + " must be a number", "Found \"" + ls[nk] + "\".", nk + ": " + (parseFloat(ls[nk]) || 0));
+  }
+  if (isObj(rs)) {
+    for (const k of Object.keys(rs)) {
+      if (ROUTER_KEYS.includes(k)) continue;
+      if (GENERAL_ONLY.includes(k)) { add("error", "router_settings." + k, "\"" + k + "\" is under router_settings", "It is a general_settings key.", "Move it to general_settings:."); continue; }
+      if (LITELLM_ONLY.includes(k)) { add("error", "router_settings." + k, "\"" + k + "\" is under router_settings", "It is a litellm_settings key (the Router has no such argument).", "Move it to litellm_settings:."); continue; }
+      const s = suggest(k, ROUTER_KEYS, 3);
+      add(s ? "error" : "warn", "router_settings." + k, "Unknown router setting \"" + k + "\"", "It is not an argument of litellm.Router, so it is not applied.", s ? "Did you mean \"" + s + "\"?" : "");
+    }
+    if (has(rs, "routing_strategy")) checkStrategy(rs.routing_strategy, "router_settings.routing_strategy");
+
+    for (const nk of ["num_retries", "timeout", "stream_timeout", "allowed_fails", "cooldown_time", "max_fallbacks", "retry_after"]) {
+      if (has(rs, nk) && rs[nk] !== null && typeof rs[nk] !== "number") add("error", "router_settings." + nk, nk + " must be a number", "Found \"" + rs[nk] + "\". Times are in seconds, so write the number only.", nk + ": " + (parseFloat(rs[nk]) || 0));
+    }
+    if (has(rs, "retry_policy") && isObj(rs.retry_policy)) for (const k of Object.keys(rs.retry_policy)) if (!RETRY_POLICY_KEYS.includes(k)) { const s = suggest(k, RETRY_POLICY_KEYS, 4); add("error", "router_settings.retry_policy." + k, "Unknown retry_policy key \"" + k + "\"", "Valid keys: " + RETRY_POLICY_KEYS.join(", ") + ".", s ? "Did you mean \"" + s + "\"?" : ""); }
+    if (isObj(rs.model_group_alias)) for (const [a, t] of Object.entries(rs.model_group_alias)) {
+      const target = isObj(t) ? t.model : t;
+      if (typeof target === "string" && !allNames.includes(target) && !exists(target)) add("error", "router_settings.model_group_alias." + a, "Alias \"" + a + "\" points to a missing model group", "No deployment has model_name \"" + target + "\".", near(target));
+      if (allNames.includes(a)) add("warn", "router_settings.model_group_alias." + a, "Alias \"" + a + "\" is also a model_name", "Requests for \"" + a + "\" become ambiguous.", "Rename the alias or the model group.");
+    }
+  }
+  if (isObj(gs)) {
+    for (const k of Object.keys(gs)) {
+      if (GENERAL_KEYS.includes(k)) continue;
+      if (has(ROUTER_ONLY, k)) { add("error", "general_settings." + k, "\"" + k + "\" is under general_settings", "The Router reads it only from router_settings.", "Move it to router_settings:."); continue; }
+      if (LITELLM_ONLY.includes(k)) { add("error", "general_settings." + k, "\"" + k + "\" is under general_settings", "It is a litellm_settings key.", "Move it to litellm_settings:."); continue; }
+      const s = suggest(k, GENERAL_KEYS, 2); if (s) add("warn", "general_settings." + k, "Possible typo \"" + k + "\"", "", "Did you mean \"" + s + "\"?");
+    }
+    const mk = gs.master_key;
+    if (typeof mk === "string" && !isEnvRef(mk) && !mk.startsWith("sk-")) add("error", "general_settings.master_key", "master_key must start with \"sk-\"", "The virtual keys docs require the master key to start with sk-.", "master_key: os.environ/LITELLM_MASTER_KEY  (and set LITELLM_MASTER_KEY=sk-...)");
+    if (has(gs, "database_url") && !has(gs, "master_key")) add("warn", "general_settings.database_url", "database_url without master_key", "Virtual keys need a master key (master_key here or the LITELLM_MASTER_KEY variable) to create keys.", "master_key: os.environ/LITELLM_MASTER_KEY");
+    if (has(gs, "database_url")) add("info", "general_settings.database_url", "Set LITELLM_SALT_KEY before adding models in the UI", "The Docker quick start says LITELLM_SALT_KEY encrypts provider keys added in the UI and has no in-place rotation.", "Generate it once and keep it with your secrets.");
+  }
+
+  // fallbacks
+  const fbSeen = Object.create(null);
+  const checkFallbacks = (sec, secName, key) => {
+    if (!isObj(sec) || !has(sec, key) || sec[key] == null) return;
+    const path = secName + "." + key, v = sec[key];
+    if (isObj(v)) { add("error", path, key + " must be a list", "Found a mapping. The proxy expects a list of single-key mappings: [{\"gpt-main\": [\"backup\"]}].", key + ":\n  - " + (Object.keys(v)[0] || "model") + ": [" + [].concat(Object.values(v)[0] || []).join(", ") + "]"); return; }
+    if (!Array.isArray(v)) { add("error", path, key + " must be a list", "", ""); return; }
+    v.forEach((item, i) => {
+      const ip = path + "[" + i + "]";
+      if (!isObj(item)) { add("error", ip, "Fallback entry " + (i + 1) + " is not a mapping", "Each entry maps one model_name to a list of fallback model_names, e.g. - gpt-main: [backup].", ""); return; }
+      const ks = Object.keys(item);
+      if (ks.length > 1) add("warn", ip, "Fallback entry has " + ks.length + " keys", "The docs use one model group per list entry.", "Split it into one \"- name: [..]\" line per group.");
+      for (const from of ks) {
+        fbSeen[key + ":" + from] = (fbSeen[key + ":" + from] || []).concat(secName);
+        if (!exists(from)) add("error", ip, "Fallback source \"" + from + "\" is not a model_name", "No deployment is named \"" + from + "\", so this rule never fires.", near(from));
+        let targets = item[from];
+        if (typeof targets === "string") { add("warn", ip, "Fallback targets for \"" + from + "\" should be a list", "Found a single string.", "- " + from + ": [" + targets + "]"); targets = [targets]; }
+        if (!Array.isArray(targets)) { add("error", ip, "Fallback targets for \"" + from + "\" must be a list of model names", "", ""); continue; }
+        for (const t of targets) {
+          if (t === from) add("warn", ip, "\"" + from + "\" falls back to itself", "Retries already cover the same group; a self-fallback only adds latency.", "Point it at a different model group.");
+          else if (!exists(String(t))) add("error", ip, "Fallback target \"" + t + "\" is not a model_name", "When \"" + from + "\" fails the proxy looks for a group called \"" + t + "\", finds none, and the request errors instead of failing over.", near(String(t)));
+        }
+      }
+    });
+  };
+  for (const key of ["fallbacks", "context_window_fallbacks", "content_policy_fallbacks"]) { checkFallbacks(ls, "litellm_settings", key); checkFallbacks(rs, "router_settings", key); }
+  for (const k of Object.keys(fbSeen)) if (fbSeen[k].length > 1) { const [key, from] = k.split(":"); add("warn", "router_settings." + key, "Fallbacks for \"" + from + "\" defined in two places", "Both litellm_settings." + key + " and router_settings." + key + " set them. Keep one so it is clear which applies.", "Keep router_settings." + key + "."); }
+  for (const [sec, secName] of [[ls, "litellm_settings"], [rs, "router_settings"]]) {
+    if (isObj(sec) && has(sec, "default_fallbacks") && sec.default_fallbacks != null) {
+      const df = sec.default_fallbacks;
+      if (!Array.isArray(df) || df.some(x => typeof x !== "string")) add("error", secName + ".default_fallbacks", "default_fallbacks must be a list of model names", "Unlike fallbacks it is a flat list, e.g. [\"claude-backup\"].", "");
+      else df.forEach(t => { if (!exists(t)) add("error", secName + ".default_fallbacks", "default_fallbacks target \"" + t + "\" is not a model_name", "", near(t)); });
+    }
+  }
+
+  // load balancing / duplicates / redis
+  let anyRate = false;
+  for (const g of allNames) {
+    const ds = groups[g];
+    if (ds.some(d => d.lp.rpm != null || d.lp.tpm != null)) anyRate = true;
+    if (ds.length > 1) {
+      const sigs = ds.map(d => JSON.stringify(d.lp));
+      const dupIdx = sigs.findIndex((s, i) => sigs.indexOf(s) !== i);
+      if (dupIdx >= 0) add("warn", "model_list[" + ds[dupIdx].i + "]", "Identical deployments in \"" + g + "\"", "Two entries have exactly the same litellm_params, so the group gets double weight on one endpoint.", "Remove the duplicate or point it at another key/region.");
+      else add("info", "model_list[" + ds[0].i + "].model_name", "\"" + g + "\" load-balances across " + ds.length + " deployments", "Same model_name on several deployments is how LiteLLM load-balances.", "");
+    }
+  }
+  const hasRedis = isObj(rs) && (rs.redis_host || rs.redis_url);
+  if (anyRate && !hasRedis) add("info", "router_settings", "rpm/tpm limits are tracked per instance", "The load balancing docs say to add redis_host, redis_port and redis_password to router_settings when you run more than one proxy instance, so usage is shared.", "Ignore if you run a single instance.");
+
+  return finish();
+  function near(name) { const s = suggest(name, allNames.concat(aliases), 3); return s ? "Did you mean \"" + s + "\"? Defined groups: " + allNames.join(", ") : "Defined groups: " + (allNames.join(", ") || "none"); }
+  function finish() {
+    const order = {error: 0, warn: 1, info: 2};
+    issues.sort((a, b) => order[a.sev] - order[b.sev] || (a.line || 0) - (b.line || 0));
+    const count = {error: 0, warn: 0, info: 0};
+    issues.forEach(x => count[x.sev]++);
+    return {issues, count, stats, parsed: cfg};
+  }
+}
+function prefixFor(prov) {
+  const map = {openai: "openai/", anthropic: "anthropic/", bedrock: "bedrock/", bedrock_converse: "bedrock/", cohere_chat: "cohere_chat/", deepseek: "deepseek/", together_ai: "together_ai/", ai21: "ai21/", gemini: "gemini/", "vertex_ai-language-models": "vertex_ai/", volcengine: "volcengine/", nlp_cloud: "nlp_cloud/", azure: "azure/"};
+  return map[prov] || (prov + "/");
+}
+function suggestEnvName(path, key, cfg) {
+  const m = path.match(/^model_list\[(\d+)\]/);
+  if (key === "master_key") return "LITELLM_MASTER_KEY";
+  if (key === "aws_secret_access_key") return "AWS_SECRET_ACCESS_KEY";
+  if (key === "aws_access_key_id") return "AWS_ACCESS_KEY_ID";
+  if (key === "redis_password" || key === "password") return "REDIS_PASSWORD";
+  if (m && key === "api_key" && cfg && Array.isArray(cfg.model_list)) {
+    const dep = cfg.model_list[+m[1]];
+    const model = dep && isObj(dep.litellm_params) && typeof dep.litellm_params.model === "string" ? dep.litellm_params.model : "";
+    let prov = model.includes("/") ? model.split("/")[0] : bareModelProvider(model);
+    if (prov === "azure") return "AZURE_API_KEY";
+    if (prov === "together_ai") return "TOGETHERAI_API_KEY";
+    if (prov && PROVIDER_META[prov] && PROVIDER_META[prov].key) return PROVIDER_META[prov].key;
+    if (prov && /^[a-z0-9_]+$/.test(prov)) return prov.toUpperCase() + "_API_KEY";
+  }
+  if (m) return "PROVIDER_API_KEY";
+  return key.toUpperCase();
+}
+
+/* ---------- builder ---------- */
+const PROVIDER_META = {
+  openai:     {label: "OpenAI", prefix: "openai/", key: "OPENAI_API_KEY", hint: "openai/gpt-6.1-sol"},
+  azure:      {label: "Azure OpenAI", prefix: "azure/", key: "AZURE_API_KEY", base: "AZURE_API_BASE", version: "AZURE_API_VERSION", hint: "azure/<your-deployment-name>"},
+  anthropic:  {label: "Anthropic", prefix: "anthropic/", key: "ANTHROPIC_API_KEY", hint: "anthropic/claude-sonnet-5"},
+  gemini:     {label: "Google AI Studio (Gemini API)", prefix: "gemini/", key: "GEMINI_API_KEY", hint: "gemini/gemini-3.8-flash"},
+  vertex_ai:  {label: "Google Vertex AI", prefix: "vertex_ai/", vertex: true, hint: "vertex_ai/gemini-2.5-pro"},
+  bedrock:    {label: "AWS Bedrock", prefix: "bedrock/", aws: true, hint: "bedrock/us.anthropic.claude-sonnet-5"},
+  xai:        {label: "xAI", prefix: "xai/", key: "XAI_API_KEY", hint: "xai/grok-4.7"},
+  mistral:    {label: "Mistral", prefix: "mistral/", key: "MISTRAL_API_KEY", hint: "mistral/mistral-large-4"},
+  deepseek:   {label: "DeepSeek", prefix: "deepseek/", key: "DEEPSEEK_API_KEY", hint: "deepseek/deepseek-v4-pro"},
+  groq:       {label: "Groq", prefix: "groq/", key: "GROQ_API_KEY", hint: "groq/openai/gpt-oss-120b"},
+  openrouter: {label: "OpenRouter", prefix: "openrouter/", key: "OPENROUTER_API_KEY", hint: "openrouter/<vendor>/<model>"},
+  together_ai:{label: "Together AI", prefix: "together_ai/", key: "TOGETHERAI_API_KEY", hint: "together_ai/<org>/<model>"},
+  hosted_vllm:{label: "Self-hosted vLLM", prefix: "hosted_vllm/", baseLiteral: "http://localhost:8000/v1", keyOptional: true, hint: "hosted_vllm/<model-id-on-server>"},
+  ollama_chat:{label: "Ollama", prefix: "ollama_chat/", baseLiteral: "http://localhost:11434", noKey: true, hint: "ollama_chat/llama3.1"},
+  openai_compat:{label: "Any OpenAI-compatible API", prefix: "openai/", key: "CUSTOM_API_KEY", baseLiteral: "https://api.example.com/v1", hint: "openai/<model-id-on-server>"}
+};
+function yq(v) {
+  if (typeof v === "number" || typeof v === "boolean") return String(v);
+  const s = String(v);
+  if (s === "" || /^[\s]|[\s]$|^[-?:,\[\]{}#&*!|>'"%@`]|: | #|^(true|false|yes|no|on|off|null|~)$/i.test(s) || /^[-+]?[\d.]+([eE][-+]?\d+)?$/.test(s)) return JSON.stringify(s);
+  return s;
+}
+function envName(s) { return String(s || "").trim().toUpperCase().replace(/[^A-Z0-9_]/g, "_").replace(/^(\d)/, "_$1"); }
+function buildConfig(st) {
+  const out = [];
+  const env = new Map();
+  const needEnv = (name, why) => { if (name && !env.has(name)) env.set(name, why); };
+  out.push("model_list:");
+  st.deployments.forEach(d => {
+    const meta = PROVIDER_META[d.provider] || PROVIDER_META.openai;
+    out.push("  - model_name: " + yq(d.model_name));
+    out.push("    litellm_params:");
+    out.push("      model: " + yq(d.model));
+    if (meta.key && !meta.noKey && !(meta.keyOptional && !d.keyEnv)) { const k = envName(d.keyEnv || meta.key); out.push("      api_key: os.environ/" + k); needEnv(k, meta.label + " API key"); }
+    else if (meta.keyOptional && d.keyEnv) { const k = envName(d.keyEnv); out.push("      api_key: os.environ/" + k); needEnv(k, meta.label + " API key"); }
+    if (meta.base) { const k = envName(d.baseEnv || meta.base); out.push("      api_base: os.environ/" + k); needEnv(k, "Azure endpoint, e.g. https://<resource>.openai.azure.com/"); }
+    if (meta.version) { const k = envName(meta.version); out.push("      api_version: os.environ/" + k); needEnv(k, "Azure API version, e.g. 2024-08-01-preview"); }
+    if (meta.baseLiteral) out.push("      api_base: " + yq(d.api_base || meta.baseLiteral));
+    if (meta.aws) {
+      out.push("      aws_access_key_id: os.environ/AWS_ACCESS_KEY_ID", "      aws_secret_access_key: os.environ/AWS_SECRET_ACCESS_KEY", "      aws_region_name: os.environ/AWS_REGION_NAME");
+      needEnv("AWS_ACCESS_KEY_ID", "AWS access key id"); needEnv("AWS_SECRET_ACCESS_KEY", "AWS secret access key"); needEnv("AWS_REGION_NAME", "AWS region, e.g. us-east-1");
+    }
+    if (meta.vertex) {
+      out.push("      vertex_project: " + yq(d.vertex_project || "my-gcp-project"), "      vertex_location: " + yq(d.vertex_location || "us-central1"));
+      needEnv("GOOGLE_APPLICATION_CREDENTIALS", "path to a service account JSON file (or use gcloud application-default login)");
+    }
+    if (d.rpm !== "" && d.rpm != null) out.push("      rpm: " + Number(d.rpm));
+    if (d.tpm !== "" && d.tpm != null) out.push("      tpm: " + Number(d.tpm));
+  });
+  const groupNames = Array.from(new Set(st.deployments.map(d => d.model_name)));
+
+  const lsl = [];
+  if (st.dropParams) lsl.push("  drop_params: true");
+  if (st.cache) {
+    lsl.push("  cache: true", "  cache_params:", "    type: redis", "    ttl: " + Number(st.cacheTtl || 600) + "  # seconds; Redis connection comes from REDIS_HOST, REDIS_PORT, REDIS_PASSWORD");
+  }
+  if (st.globalBudget !== "" && st.globalBudget != null && Number(st.globalBudget) > 0) lsl.push("  max_budget: " + Number(st.globalBudget));
+  if (st.virtualKeys && st.keyBudget !== "" && st.keyBudget != null && Number(st.keyBudget) > 0) {
+    lsl.push("  upperbound_key_generate_params:", "    max_budget: " + Number(st.keyBudget));
+    if (st.keyBudgetDuration) lsl.push("    budget_duration: " + yq(st.keyBudgetDuration));
+  }
+  if (lsl.length) out.push("", "litellm_settings:", ...lsl);
+
+  out.push("", "router_settings:");
+  out.push("  routing_strategy: " + st.routing);
+  if (st.numRetries !== "" && st.numRetries != null) out.push("  num_retries: " + Number(st.numRetries));
+  if (st.timeout !== "" && st.timeout != null) out.push("  timeout: " + Number(st.timeout));
+  if (st.allowedFails !== "" && st.allowedFails != null) out.push("  allowed_fails: " + Number(st.allowedFails));
+  if (st.cooldown !== "" && st.cooldown != null) out.push("  cooldown_time: " + Number(st.cooldown));
+  const fbs = st.fallbacks.filter(f => f.from && f.to && f.from !== f.to && groupNames.includes(f.from) && groupNames.includes(f.to));
+  if (fbs.length) {
+    const byFrom = new Map();
+    fbs.forEach(f => { if (!byFrom.has(f.from)) byFrom.set(f.from, []); if (!byFrom.get(f.from).includes(f.to)) byFrom.get(f.from).push(f.to); });
+    out.push("  fallbacks:");
+    byFrom.forEach((to, from) => out.push("    - " + yq(from) + ": [" + to.map(yq).join(", ") + "]"));
+  }
+  const al = st.aliases.filter(a => a.alias && a.target && groupNames.includes(a.target) && !groupNames.includes(a.alias));
+  if (al.length) { out.push("  model_group_alias:"); al.forEach(a => out.push("    " + yq(a.alias) + ": " + yq(a.target))); }
+  if (st.redisRouter) {
+    out.push("  redis_host: os.environ/REDIS_HOST", "  redis_port: os.environ/REDIS_PORT", "  redis_password: os.environ/REDIS_PASSWORD");
+  }
+  if (st.redisRouter || st.cache) { needEnv("REDIS_HOST", "Redis host"); needEnv("REDIS_PORT", "Redis port, e.g. 6379"); needEnv("REDIS_PASSWORD", "Redis password"); }
+
+  if (st.virtualKeys) {
+    out.push("", "general_settings:", "  master_key: os.environ/LITELLM_MASTER_KEY", "  database_url: os.environ/DATABASE_URL");
+    needEnv("LITELLM_MASTER_KEY", "admin key, must start with sk-");
+    needEnv("DATABASE_URL", "postgresql://<user>:<password>@<host>:<port>/<dbname>");
+    needEnv("LITELLM_SALT_KEY", "encrypts provider keys added in the UI; set once, no in-place rotation");
+  } else {
+    out.push("", "general_settings:", "  master_key: os.environ/LITELLM_MASTER_KEY");
+    needEnv("LITELLM_MASTER_KEY", "admin key, must start with sk-");
+  }
+  const yaml = out.join("\n") + "\n";
+  const envList = Array.from(env.entries()).map(([name, why]) => ({name, why}));
+  const docker = ["docker run \\", "  -v \"$PWD/litellm_config.yaml:/app/config.yaml:ro\" \\"]
+    .concat(envList.map(e => "  -e " + e.name + " \\"))
+    .concat(["  -p 127.0.0.1:4000:4000 \\", "  docker.litellm.ai/berriai/litellm:latest \\", "  --config /app/config.yaml"]).join("\n");
+  const local = "uv tool install 'litellm[proxy]'\nlitellm --config litellm_config.yaml";
+  const firstGroup = groupNames[0] || "my-model";
+  const test = "curl http://localhost:4000/v1/chat/completions \\\n  -H \"Authorization: Bearer $LITELLM_MASTER_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"model\": \"" + firstGroup.replace(/'/g, "") + "\", \"messages\": [{\"role\": \"user\", \"content\": \"Hello\"}]}'";
+  const envFile = envList.map(e => "# " + e.why + "\n" + e.name + "=").join("\n");
+  return {yaml, envList, docker, local, test, envFile, groupNames};
+}
+// ==LOGIC END==
+
+
+/* ---------------- UI ---------------- */
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const EXAMPLE = [
+    "model_list:",
+    "  - model_name: gpt-main",
+    "    litellm_params:",
+    "      model: gpt-6.1-sol",
+    "      api_key: sk-proj-Ab3dEf6hIj9kLm2nOp5qRs8t",
+    "  - model_name: llama",
+    "    litellm_params:",
+    "      model: meta-llama/Llama-3.3-70B-Instruct",
+    "      api_base: http://vllm.internal:8000/v1",
+    "  - model_name: claude",
+    "    model: anthropic/claude-sonnet-5",
+    "    litellm_params:",
+    "      model: antropic/claude-sonnet-5",
+    "      api_key: ${ANTHROPIC_API_KEY}",
+    "      rpm: 100/min",
+    "",
+    "litellm_settings:",
+    "  routing_strategy: usage-based-routing-v3",
+    "  cache: true",
+    "  fallbacks: [{\"gpt-main\": [\"gpt-backup\"]}]",
+    "",
+    "router_settings:",
+    "  num_retries: 3",
+    "  cooldown_time: 30s",
+    "  redis_hots: localhost",
+    "",
+    "general_settings:",
+    "  master_key: my-admin-key",
+    ""
+  ].join("\n");
+
+  let uid = 0;
+  const dep = (o) => Object.assign({id: ++uid, provider: "openai", model_name: "", model: "", keyEnv: "", api_base: "", vertex_project: "", vertex_location: "", rpm: "", tpm: ""}, o);
+  const st = {
+    deployments: [
+      dep({provider: "openai", model_name: "gpt-main", model: "openai/gpt-6.1-sol", rpm: 500}),
+      dep({provider: "azure", model_name: "gpt-main", model: "azure/gpt-6.1-sol", rpm: 500}),
+      dep({provider: "anthropic", model_name: "claude-backup", model: "anthropic/claude-sonnet-5"})
+    ],
+    routing: "simple-shuffle", numRetries: 2, timeout: 30, allowedFails: 3, cooldown: 30,
+    fallbacks: [{id: ++uid, from: "gpt-main", to: "claude-backup"}],
+    aliases: [],
+    virtualKeys: true, keyBudget: "", keyBudgetDuration: "30d", globalBudgetOn: false, globalBudget: 100,
+    redisRouter: false, cache: false, cacheTtl: 600, dropParams: true
+  };
+  let outTab = "yaml", built = null;
+
+  const ROUTING_HINTS = {
+    "simple-shuffle": "Recommended by the docs for production. Weighted pick when rpm/tpm are set.",
+    "least-busy": "Sends to the deployment with the fewest in-flight requests.",
+    "latency-based-routing": "Prefers the deployment with the lowest recent latency.",
+    "cost-based-routing": "Prefers the cheapest deployment in the group.",
+    "usage-based-routing-v2": "Routes by current rpm/tpm usage. The docs say usage-based routing has a performance cost and is not recommended for production."
+  };
+
+  function el(tag, attrs, children) {
+    const n = document.createElement(tag);
+    if (attrs) for (const k in attrs) {
+      if (k === "text") n.textContent = attrs[k];
+      else if (k === "html") n.innerHTML = attrs[k];
+      else if (k.startsWith("on")) n.addEventListener(k.slice(2), attrs[k]);
+      else if (attrs[k] !== false && attrs[k] != null) n.setAttribute(k, attrs[k] === true ? "" : attrs[k]);
+    }
+    (children || []).forEach(c => c != null && n.appendChild(typeof c === "string" ? document.createTextNode(c) : c));
+    return n;
+  }
+  function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("show"), 1600); }
+  async function copy(text) {
+    try { await navigator.clipboard.writeText(text); toast("Copied"); }
+    catch (e) { const ta = el("textarea", {style: "position:fixed;left:-9999px"}); ta.value = text; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); toast("Copied"); } catch (e2) { toast("Copy failed, select the text manually"); } ta.remove(); }
+  }
+  function field(label, input, errId, extraCls) {
+    return el("div", {class: "field" + (extraCls ? " " + extraCls : "")}, [el("label", {for: input.id, text: label}), input, el("div", {class: "fe", id: errId})]);
+  }
+  function catalogRow(model) {
+    for (const p in MODEL_CATALOG) for (const r of MODEL_CATALOG[p]) if (r[0] === model) return r;
+    return null;
+  }
+  function fmtTok(n) { return n >= 1e6 ? String(parseFloat((n / 1e6).toFixed(2))) + "M" : n >= 1000 ? Math.round(n / 1000) + "K" : String(n); }
+  function modelInfo(d) {
+    const meta = PROVIDER_META[d.provider];
+    if (!d.model) return "";
+    if (d.provider === "azure") return "Azure uses your deployment name after azure/, so prices are not looked up here.";
+    const r = catalogRow(d.model);
+    const bare = d.model.split("/").slice(1).join("/");
+    if (r) return "<b>" + (r[1] ? fmtTok(r[1]) + " context" : "context n/a") + "</b> &middot; " + (r[2] != null ? "$" + r[2].toFixed(2) + " in / $" + r[3].toFixed(2) + " out per 1M tokens" : "price n/a") + " (LiteLLM model map)";
+    if (bareModelProvider(bare) || bareModelProvider(d.model)) return "In LiteLLM&rsquo;s model map.";
+    if (meta && (meta.baseLiteral)) return "Self-hosted model: name it exactly as your server does.";
+    return "Not in this page&rsquo;s model map snapshot. Fine if it is new or custom.";
+  }
+
+  function renderDeps() {
+    const box = $("deps"); box.textContent = "";
+    st.deployments.forEach((d, i) => {
+      const meta = PROVIDER_META[d.provider];
+      const pid = "p" + d.id;
+      const sel = el("select", {id: pid + "prov", class: "mono"});
+      for (const k in PROVIDER_META) sel.appendChild(el("option", {value: k, text: PROVIDER_META[k].label, selected: k === d.provider}));
+      sel.addEventListener("change", () => {
+        d.provider = sel.value;
+        const m = PROVIDER_META[d.provider];
+        d.model = m.hint.includes("<") ? "" : m.hint; d.keyEnv = ""; d.api_base = "";
+        renderDeps(); update();
+        const mi = $(pid + "model"); if (mi) mi.focus();
+      });
+      const name = el("input", {type: "text", id: pid + "name", class: "mono", value: d.model_name, placeholder: "e.g. gpt-main", autocomplete: "off", spellcheck: "false"});
+      name.addEventListener("input", () => { d.model_name = name.value.trim(); update(); renderFbOptions(); });
+      const dl = el("datalist", {id: pid + "dl"});
+      const cat = MODEL_CATALOG[d.provider] || [];
+      cat.forEach(r => dl.appendChild(el("option", {value: r[0]})));
+      const model = el("input", {type: "text", id: pid + "model", class: "mono", value: d.model, placeholder: meta.hint, list: pid + "dl", autocomplete: "off", spellcheck: "false"});
+      const info = el("div", {class: "minfo", id: pid + "info", html: modelInfo(d)});
+      model.addEventListener("input", () => { d.model = model.value.trim(); info.innerHTML = modelInfo(d); update(); });
+      const rm = el("button", {type: "button", class: "btn icon", "aria-label": "Remove deployment " + (i + 1), title: "Remove", text: "Remove"});
+      rm.addEventListener("click", () => { if (st.deployments.length === 1) { toast("Keep at least one deployment"); return; } st.deployments = st.deployments.filter(x => x !== d); renderDeps(); renderFbOptions(); update(); });
+      const rows = [];
+      rows.push(el("div", {class: "row"}, [field("Provider", sel, pid + "eprov"), field("Public model_name", name, pid + "ename")]));
+      rows.push(el("div", {class: "field"}, [el("label", {for: pid + "model", text: "litellm_params.model"}), model, dl, info, el("div", {class: "fe", id: pid + "emodel"})]));
+      const extra = [];
+      if (meta.key && !meta.noKey) {
+        const ke = el("input", {type: "text", id: pid + "key", class: "mono", value: d.keyEnv, placeholder: meta.keyOptional ? "optional" : meta.key, autocomplete: "off", spellcheck: "false"});
+        ke.addEventListener("input", () => { d.keyEnv = ke.value.trim(); update(); });
+        extra.push(field("API key env var", ke, pid + "ekey"));
+      } else if (meta.keyOptional) {
+        const ke = el("input", {type: "text", id: pid + "key", class: "mono", value: d.keyEnv, placeholder: "optional, e.g. VLLM_API_KEY", autocomplete: "off", spellcheck: "false"});
+        ke.addEventListener("input", () => { d.keyEnv = ke.value.trim(); update(); });
+        extra.push(field("API key env var", ke, pid + "ekey"));
+      }
+      if (meta.baseLiteral) {
+        const b = el("input", {type: "text", id: pid + "base", class: "mono", value: d.api_base || meta.baseLiteral, autocomplete: "off", spellcheck: "false", inputmode: "url"});
+        b.addEventListener("input", () => { d.api_base = b.value.trim(); update(); });
+        extra.push(field("api_base", b, pid + "ebase"));
+      }
+      if (meta.vertex) {
+        const vp = el("input", {type: "text", id: pid + "vp", class: "mono", value: d.vertex_project, placeholder: "my-gcp-project", autocomplete: "off", spellcheck: "false"});
+        vp.addEventListener("input", () => { d.vertex_project = vp.value.trim(); update(); });
+        const vl = el("input", {type: "text", id: pid + "vl", class: "mono", value: d.vertex_location, placeholder: "us-central1", autocomplete: "off", spellcheck: "false"});
+        vl.addEventListener("input", () => { d.vertex_location = vl.value.trim(); update(); });
+        extra.push(field("vertex_project", vp, pid + "evp"), field("vertex_location", vl, pid + "evl"));
+      }
+      const rpm = el("input", {type: "number", id: pid + "rpm", min: "1", step: "1", value: d.rpm, placeholder: "optional", inputmode: "numeric"});
+      rpm.addEventListener("input", () => { d.rpm = rpm.value; update(); });
+      const tpm = el("input", {type: "number", id: pid + "tpm", min: "1", step: "1", value: d.tpm, placeholder: "optional", inputmode: "numeric"});
+      tpm.addEventListener("input", () => { d.tpm = tpm.value; update(); });
+      extra.push(field("rpm", rpm, pid + "erpm"), field("tpm", tpm, pid + "etpm"));
+      for (let j = 0; j < extra.length; j += 2) rows.push(el("div", {class: "row"}, extra.slice(j, j + 2)));
+      box.appendChild(el("div", {class: "dep"}, [el("div", {class: "dep-h"}, [el("b", {text: "deployment " + (i + 1) + " · " + meta.label}), rm])].concat(rows)));
+    });
+  }
+  function groupNames() { return Array.from(new Set(st.deployments.map(d => d.model_name).filter(Boolean))); }
+  function renderFbOptions() {
+    const names = groupNames();
+    const fill = (sel, cur) => { sel.textContent = ""; sel.appendChild(el("option", {value: "", text: "choose group"})); names.forEach(n => sel.appendChild(el("option", {value: n, text: n, selected: n === cur}))); };
+    const box = $("fbs"); box.textContent = "";
+    st.fallbacks.forEach((f, i) => {
+      const a = el("select", {class: "mono", "aria-label": "Fallback " + (i + 1) + " from"}); fill(a, f.from);
+      const b = el("select", {class: "mono", "aria-label": "Fallback " + (i + 1) + " to"}); fill(b, f.to);
+      a.addEventListener("change", () => { f.from = a.value; update(); });
+      b.addEventListener("change", () => { f.to = b.value; update(); });
+      const rm = el("button", {type: "button", class: "btn icon", "aria-label": "Remove fallback " + (i + 1), text: "Remove"});
+      rm.addEventListener("click", () => { st.fallbacks = st.fallbacks.filter(x => x !== f); renderFbOptions(); update(); });
+      box.appendChild(el("div", {class: "pair"}, [a, el("span", {class: "arrow", text: "→"}), b, rm]));
+    });
+    const abox = $("als"); abox.textContent = "";
+    st.aliases.forEach((a, i) => {
+      const n = el("input", {type: "text", class: "mono", value: a.alias, placeholder: "alias, e.g. gpt-latest", "aria-label": "Alias " + (i + 1) + " name", spellcheck: "false", autocomplete: "off"});
+      n.addEventListener("input", () => { a.alias = n.value.trim(); update(); });
+      const t = el("select", {class: "mono", "aria-label": "Alias " + (i + 1) + " target"}); fill(t, a.target);
+      t.addEventListener("change", () => { a.target = t.value; update(); });
+      const rm = el("button", {type: "button", class: "btn icon", "aria-label": "Remove alias " + (i + 1), text: "Remove"});
+      rm.addEventListener("click", () => { st.aliases = st.aliases.filter(x => x !== a); renderFbOptions(); update(); });
+      abox.appendChild(el("div", {class: "pair"}, [n, el("span", {class: "arrow", text: "→"}), t, rm]));
+    });
+  }
+
+  function setErr(id, msg, inputId) {
+    const e = $(id); if (e) e.textContent = msg || "";
+    const inp = inputId && $(inputId); if (inp) inp.setAttribute("aria-invalid", msg ? "true" : "false");
+    return msg ? 1 : 0;
+  }
+  function validate() {
+    let n = 0;
+    const names = new Map();
+    st.deployments.forEach(d => {
+      const pid = "p" + d.id, meta = PROVIDER_META[d.provider];
+      n += setErr(pid + "ename", !d.model_name ? "Required" : /\s/.test(d.model_name) ? "No spaces" : "", pid + "name");
+      let mErr = "";
+      if (!d.model) mErr = "Required, e.g. " + meta.hint;
+      else if (!d.model.startsWith(meta.prefix)) mErr = "Must start with " + meta.prefix;
+      else if (d.model.length === meta.prefix.length) mErr = "Add the model id after " + meta.prefix;
+      else if (/\s|</.test(d.model)) mErr = "Replace the placeholder; no spaces";
+      n += setErr(pid + "emodel", mErr, pid + "model");
+      if ($(pid + "key")) n += setErr(pid + "ekey", d.keyEnv && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(d.keyEnv) ? "Letters, digits and _ only" : "", pid + "key");
+      if ($(pid + "base")) { const b = d.api_base || meta.baseLiteral; n += setErr(pid + "ebase", /^https?:\/\/[^\s]+$/.test(b) ? "" : "Must be an http(s) URL", pid + "base"); }
+      for (const k of ["rpm", "tpm"]) n += setErr(pid + "e" + k, d[k] !== "" && !(Number.isInteger(Number(d[k])) && Number(d[k]) > 0) ? "Whole number above 0" : "", pid + k);
+      if (d.model_name) names.set(d.model_name, (names.get(d.model_name) || 0) + 1);
+    });
+    const num = (id, key, allowEmpty, min) => { const v = st[key]; const bad = v === "" ? !allowEmpty : !(Number(v) >= (min || 0) && isFinite(Number(v))); return setErr("e-" + id, bad ? (v === "" ? "Required" : "Must be " + (min || 0) + " or more") : "", id); };
+    n += num("numRetries", "numRetries", true); n += num("timeout", "timeout", true); n += num("allowedFails", "allowedFails", true); n += num("cooldown", "cooldown", true);
+    if (st.virtualKeys) n += num("keyBudget", "keyBudget", true);
+    if (st.globalBudgetOn) n += setErr("e-globalBudget", !(Number(st.globalBudget) > 0) ? "Enter an amount above 0" : "", "globalBudget");
+    if (st.cache) n += num("cacheTtl", "cacheTtl", false, 1);
+    return n;
+  }
+
+  function hl(text, kind) {
+    const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    if (kind === "yaml") return text.split("\n").map(line => {
+      const m = line.match(/^(\s*-?\s*)([^:#\s][^:#]*?)(:)(\s*)(.*)$/);
+      let body = esc(line);
+      if (m) {
+        let val = esc(m[5]);
+        if (/^os\.environ\//.test(m[5])) val = '<span class="e">' + val.replace(/(\s+#.*)$/, '<span class="c">$1</span>') + "</span>";
+        else if (/^(\d|true|false)/.test(m[5])) val = '<span class="v">' + val.replace(/(\s+#.*)$/, '<span class="c">$1</span>') + "</span>";
+        else if (m[5]) val = '<span class="s">' + val + "</span>";
+        body = esc(m[1]) + '<span class="k">' + esc(m[2]) + "</span>" + m[3] + m[4] + val;
+      } else if (/^\s*-\s/.test(line)) body = esc(line).replace(/^(\s*-\s)(.*)$/, '$1<span class="s">$2</span>');
+      return body;
+    }).join("\n");
+    return text.split("\n").map(l => /^\s*#/.test(l) ? '<span class="c">' + esc(l) + "</span>" : esc(l)).join("\n");
+  }
+  function outText() {
+    if (!built) return "";
+    if (outTab === "yaml") return built.yaml;
+    if (outTab === "env") return built.envFile + "\n";
+    return "# Docker (env vars are read from your shell; export them first)\n" + built.docker + "\n\n# Or without Docker\n" + built.local + "\n\n# Test it\n" + built.test + "\n";
+  }
+  function renderOut() {
+    const t = outText();
+    $("outCode").innerHTML = hl(t, outTab === "yaml" ? "yaml" : "sh");
+  }
+  function update() {
+    const errs = validate();
+    const be = $("buildErr");
+    $("vkOpts").hidden = !st.virtualKeys; $("gbOpts").hidden = !st.globalBudgetOn; $("cacheOpts").hidden = !st.cache;
+    $("routingHint").textContent = ROUTING_HINTS[st.routing] || "";
+    if (errs) { be.hidden = false; be.textContent = "Fix " + errs + " highlighted field" + (errs > 1 ? "s" : "") + " to update the output."; return; }
+    be.hidden = true;
+    built = buildConfig(Object.assign({}, st, {globalBudget: st.globalBudgetOn ? st.globalBudget : ""}));
+    renderOut();
+    const env = $("envWrap"); env.textContent = "";
+    const tb = el("tbody");
+    built.envList.forEach(e => tb.appendChild(el("tr", null, [el("td", {text: e.name}), el("td", {text: e.why})])));
+    env.appendChild(el("table", {class: "env"}, [el("caption", {class: "sr", text: "Environment variables the config needs"}), el("thead", null, [el("tr", null, [el("th", {scope: "col", text: "Env var"}), el("th", {scope: "col", text: "What to put in it"})])]), tb]));
+    const r = checkConfig(built.yaml);
+    const sc = $("selfCheck"); sc.textContent = "";
+    sc.appendChild(el("span", {text: "Checker on this output:"}));
+    sc.appendChild(el("span", {class: "chip " + (r.count.error ? "error" : "ok"), text: r.count.error + " errors"}));
+    sc.appendChild(el("span", {class: "chip " + (r.count.warn ? "warn" : "ok"), text: r.count.warn + " warnings"}));
+    if (r.count.info) sc.appendChild(el("span", {class: "chip info", text: r.count.info + " notes"}));
+  }
+
+  function bindNum(id, key) { const i = $(id); i.value = st[key]; i.addEventListener("input", () => { st[key] = i.value; update(); }); }
+  function bindChk(id, key) { const i = $(id); i.checked = !!st[key]; i.addEventListener("change", () => { st[key] = i.checked; update(); }); }
+  bindNum("numRetries", "numRetries"); bindNum("timeout", "timeout"); bindNum("allowedFails", "allowedFails"); bindNum("cooldown", "cooldown");
+  bindNum("keyBudget", "keyBudget"); bindNum("globalBudget", "globalBudget"); bindNum("cacheTtl", "cacheTtl");
+  bindChk("virtualKeys", "virtualKeys"); bindChk("globalBudgetOn", "globalBudgetOn"); bindChk("redisRouter", "redisRouter"); bindChk("cache", "cache"); bindChk("dropParams", "dropParams");
+  $("routing").value = st.routing; $("routing").addEventListener("change", e => { st.routing = e.target.value; update(); });
+  $("keyBudgetDuration").value = st.keyBudgetDuration; $("keyBudgetDuration").addEventListener("change", e => { st.keyBudgetDuration = e.target.value; update(); });
+  $("addDep").addEventListener("click", () => { st.deployments.push(dep({provider: "anthropic", model_name: "claude-fast", model: "anthropic/claude-haiku-5-5"})); renderDeps(); renderFbOptions(); update(); const last = st.deployments[st.deployments.length - 1]; $("p" + last.id + "name").focus(); });
+  $("addFb").addEventListener("click", () => { const n = groupNames(); st.fallbacks.push({id: ++uid, from: n[0] || "", to: n[1] || ""}); renderFbOptions(); update(); });
+  $("addAl").addEventListener("click", () => { st.aliases.push({id: ++uid, alias: "", target: groupNames()[0] || ""}); renderFbOptions(); update(); });
+  $("copyOut").addEventListener("click", () => built && copy(outText()));
+
+  // output tabs (arrow keys supported)
+  const otabs = Array.from(document.querySelectorAll(".otab"));
+  function selectOut(b) { otabs.forEach(x => { const on = x === b; x.setAttribute("aria-selected", on); x.tabIndex = on ? 0 : -1; }); outTab = b.dataset.o; renderOut(); }
+  otabs.forEach((b, i) => { b.addEventListener("click", () => selectOut(b)); b.addEventListener("keydown", e => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { const n = otabs[(i + (e.key === "ArrowRight" ? 1 : otabs.length - 1)) % otabs.length]; n.focus(); selectOut(n); } }); });
+
+  // main tabs
+  const tabs = [$("tab-build"), $("tab-check")];
+  function selectTab(t) {
+    tabs.forEach(x => { const on = x === t; x.setAttribute("aria-selected", on); x.tabIndex = on ? 0 : -1; $(x.getAttribute("aria-controls")).hidden = !on; });
+    if (t.id === "tab-check") runCheck();
+  }
+  tabs.forEach((t, i) => { t.addEventListener("click", () => selectTab(t)); t.addEventListener("keydown", e => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { const n = tabs[1 - i]; n.focus(); selectTab(n); } }); });
+
+  // checker
+  const ta = $("cfgIn");
+  ta.value = EXAMPLE;
+  ta.addEventListener("input", runCheckSoon);
+  function runCheckSoon() { clearTimeout(runCheckSoon.h); runCheckSoon.h = setTimeout(runCheck, 220); }
+  function gotoLine(n) {
+    const lines = ta.value.split("\n");
+    let start = 0; for (let i = 0; i < n - 1 && i < lines.length; i++) start += lines[i].length + 1;
+    const end = start + (lines[n - 1] || "").length;
+    ta.focus(); ta.setSelectionRange(start, end);
+    const lh = parseFloat(getComputedStyle(ta).lineHeight) || 21;
+    ta.scrollTop = Math.max(0, (n - 4) * lh);
+  }
+  function runCheck() {
+    if (!ta.value.trim()) {
+      $("checkBadge").textContent = "0";
+      $("summary").textContent = "";
+      const ul0 = $("issues"); ul0.textContent = "";
+      ul0.appendChild(el("li", {class: "empty", text: "Paste a config.yaml on the left, or load the example."}));
+      return;
+    }
+    const r = checkConfig(ta.value);
+    $("checkBadge").textContent = String(r.count.error + r.count.warn);
+    const s = $("summary"); s.textContent = "";
+    s.appendChild(el("span", {class: "big", text: r.count.error ? "Will break" : r.count.warn ? "Works, with risks" : "Looks good"}));
+    s.appendChild(el("span", {class: "chip " + (r.count.error ? "error" : "ok"), text: r.count.error + " errors"}));
+    s.appendChild(el("span", {class: "chip " + (r.count.warn ? "warn" : "ok"), text: r.count.warn + " warnings"}));
+    s.appendChild(el("span", {class: "chip info", text: r.count.info + " notes"}));
+    if (r.stats.deployments) s.appendChild(el("span", {class: "hint", style: "margin:0", text: r.stats.deployments + " deployments in " + r.stats.groups + " model groups" + (r.stats.envVars.length ? "; env vars: " + r.stats.envVars.join(", ") : "")}));
+    const ul = $("issues"); ul.textContent = "";
+    if (!r.issues.length) { ul.appendChild(el("li", {class: "empty ok", text: "No problems found in the checks this page runs."})); return; }
+    r.issues.forEach(x => {
+      const h = el("div", {class: "h"}, [el("span", {class: "chip " + x.sev, text: x.sev === "warn" ? "warning" : x.sev === "info" ? "note" : "error"}), x.line ? el("button", {type: "button", class: "ln", "aria-label": "Go to line " + x.line, text: "line " + x.line, onclick: () => gotoLine(x.line)}) : null, el("span", {class: "title", text: x.title})]);
+      const kids = [h];
+      if (x.detail) kids.push(el("div", {class: "d", text: x.detail}));
+      if (x.fix) { const fixText = x.fix; kids.push(el("div", {class: "fix"}, [el("code", {text: fixText}), /^(Did you mean|Defined groups|Move|Indent|Remove|Rename|Merge|Split|Add|Point|Set|Generate|Ignore|Keep|Prefix|For |If )/.test(fixText) ? null : el("button", {type: "button", class: "btn sm", "aria-label": "Copy fix", text: "Copy", onclick: () => copy(fixText)})])); }
+      ul.appendChild(el("li", {class: "issue " + x.sev}, kids));
+    });
+  }
+  $("loadExample").addEventListener("click", () => { ta.value = EXAMPLE; runCheck(); });
+  $("loadBuilt").addEventListener("click", () => { if (built) { ta.value = built.yaml; runCheck(); } });
+  $("clearCfg").addEventListener("click", () => { ta.value = ""; runCheck(); ta.focus(); });
+  $("toChecker").addEventListener("click", () => { if (!built) return; ta.value = built.yaml; selectTab($("tab-check")); $("tab-check").focus(); });
+
+  renderDeps(); renderFbOptions(); update(); runCheck();
+})();
+</script>
+</body>
+</html>
